@@ -29,7 +29,8 @@ data class FastLibraryScanResult(
     val uncachedTrackIds: Set<String>,
     val folderCoverUris: Map<String, Uri> = emptyMap(),
     val trackArtistLogoUris: Map<String, Uri> = emptyMap(),
-    val folderNameLogoUris: Map<String, Uri> = emptyMap()
+    val folderNameLogoUris: Map<String, Uri> = emptyMap(),
+    val nasWarnings: List<String> = emptyList()
 )
 
 class Mp3LibraryRepository(
@@ -106,66 +107,80 @@ class Mp3LibraryRepository(
         folderUris: Set<String>,
         fileUris: Set<String>,
         nasRepos: List<NasRepositoryConfig> = emptyList(),
-        onDiscoveredBatch: ((List<LocalTrack>) -> Unit)? = null
+        onDiscoveredBatch: ((List<LocalTrack>) -> Unit)? = null,
+        onScanProgress: ((String) -> Unit)? = null
     ): FastLibraryScanResult = withContext(Dispatchers.IO) {
         val diskCache = readMetadataCache()
+        val scanLock = Any()
         val discoveredTracks = LinkedHashMap<String, LocalTrack>()
         val uncachedIds = LinkedHashSet<String>()
         val folderCoverMap = LinkedHashMap<String, Uri>()
         val trackArtistLogoMap = LinkedHashMap<String, Uri>()
         val folderNameLogoMap = LinkedHashMap<String, Uri>()
-        val pendingBatch = ArrayList<LocalTrack>(24)
+        val pendingBatch = ArrayList<LocalTrack>(20)
+        val nasWarnings = ArrayList<String>()
+        var hasEmittedFirstBatch = false
 
         fun recordCandidate(candidate: AudioFileCandidate) {
             val id = candidate.uri.toString()
-            if (discoveredTracks.containsKey(id)) return
-
-            if (candidate.folderCoverUri != null) {
-                folderCoverMap[id] = candidate.folderCoverUri
-            }
-            if (candidate.artistLogoUri != null) {
-                trackArtistLogoMap[id] = candidate.artistLogoUri
-            }
-
             val token = stableToken(id)
             val existingArt = File(artCacheDir, "$token.jpg")
                 .takeIf { it.exists() && it.length() > 0L }
                 ?.absolutePath
 
-            val cached = diskCache[id]?.takeIf { it.sizeBytes == candidate.sizeBytes }
-            val track = if (cached != null) {
-                if (cached.schemaVersion < currentCacheSchemaVersion) {
-                    uncachedIds.add(id)
-                }
-                LocalTrack(
-                    id = id,
-                    streamToken = token,
-                    uri = candidate.uri,
-                    title = cached.title,
-                    artist = cached.artist,
-                    album = cached.album,
-                    year = cached.year,
-                    trackNumber = cached.trackNumber,
-                    durationMs = cached.durationMs,
-                    bitrateKbps = cached.bitrateKbps,
-                    mimeType = candidate.mimeType,
-                    fileSizeBytes = candidate.sizeBytes,
-                    fileName = candidate.displayName,
-                    albumArtPath = existingArt
-                )
-            } else {
-                uncachedIds.add(id)
-                buildInstantFallbackTrack(candidate, token, existingArt)
-            }
+            var batchToEmit: List<LocalTrack>? = null
+            synchronized(scanLock) {
+                if (discoveredTracks.containsKey(id)) return
 
-            discoveredTracks[id] = track
-            if (onDiscoveredBatch != null) {
-                pendingBatch.add(track)
-                if (pendingBatch.size >= 24) {
-                    onDiscoveredBatch(pendingBatch.toList())
-                    pendingBatch.clear()
+                if (candidate.folderCoverUri != null) {
+                    folderCoverMap[id] = candidate.folderCoverUri
+                }
+                if (candidate.artistLogoUri != null) {
+                    trackArtistLogoMap[id] = candidate.artistLogoUri
+                }
+
+                val cached = diskCache[id]?.takeIf { it.sizeBytes == candidate.sizeBytes }
+                val track = if (cached != null) {
+                    if (cached.schemaVersion < currentCacheSchemaVersion) {
+                        uncachedIds.add(id)
+                    }
+                    LocalTrack(
+                        id = id,
+                        streamToken = token,
+                        uri = candidate.uri,
+                        title = cached.title,
+                        artist = cached.artist,
+                        album = cached.album,
+                        year = cached.year,
+                        trackNumber = cached.trackNumber,
+                        durationMs = cached.durationMs,
+                        bitrateKbps = cached.bitrateKbps,
+                        mimeType = candidate.mimeType,
+                        fileSizeBytes = candidate.sizeBytes,
+                        fileName = candidate.displayName,
+                        albumArtPath = existingArt
+                    )
+                } else {
+                    uncachedIds.add(id)
+                    buildInstantFallbackTrack(candidate, token, existingArt)
+                }
+
+                discoveredTracks[id] = track
+                if (onDiscoveredBatch != null) {
+                    pendingBatch.add(track)
+                    val threshold = if (!hasEmittedFirstBatch) 8 else 20
+                    if (pendingBatch.size >= threshold) {
+                        hasEmittedFirstBatch = true
+                        batchToEmit = pendingBatch.toList()
+                        pendingBatch.clear()
+                    }
                 }
             }
+            batchToEmit?.let { onDiscoveredBatch?.invoke(it) }
+        }
+
+        if (folderUris.isNotEmpty() || fileUris.isNotEmpty()) {
+            onScanProgress?.invoke("Scanning local music folders…")
         }
 
         for (treeUriString in folderUris) {
@@ -180,7 +195,9 @@ class Mp3LibraryRepository(
                     onFolderLogoFound = { folderName, logoUri ->
                         val key = normalizeArtistLogoKey(folderName)
                         if (key.isNotBlank()) {
-                            folderNameLogoMap.putIfAbsent(key, logoUri)
+                            synchronized(scanLock) {
+                                folderNameLogoMap.putIfAbsent(key, logoUri)
+                            }
                         }
                     },
                     onCandidate = ::recordCandidate,
@@ -202,13 +219,17 @@ class Mp3LibraryRepository(
         if (nasRepos.isNotEmpty() && nasClient != null) {
             nasClient.registerRepositories(nasRepos)
             for (repo in nasRepos) {
-                runCatching {
+                onScanProgress?.invoke("Connecting to ${repo.name}…")
+                var lastProgressMs = 0L
+                val outcome = runCatching {
                     nasClient.scanRepositoryAudio(
                         repo = repo,
                         onFolderLogoFound = { folderName, logoUri ->
                             val key = normalizeArtistLogoKey(folderName)
                             if (key.isNotBlank()) {
-                                folderNameLogoMap.putIfAbsent(key, logoUri)
+                                synchronized(scanLock) {
+                                    folderNameLogoMap.putIfAbsent(key, logoUri)
+                                }
                             }
                         },
                         onEntryFound = { entry ->
@@ -227,16 +248,43 @@ class Mp3LibraryRepository(
                                     artistLogoUri = entry.artistLogoUri
                                 )
                             )
+                        },
+                        onProgress = { folderName, foldersScanned, tracksFound ->
+                            val now = System.currentTimeMillis()
+                            if (foldersScanned == 1 || now - lastProgressMs >= 180L) {
+                                lastProgressMs = now
+                                val folderLabel = if (folderName.length > 26) {
+                                    folderName.take(25) + "…"
+                                } else {
+                                    folderName
+                                }
+                                onScanProgress?.invoke(
+                                    "Scanning ${repo.name}: $folderLabel ($foldersScanned ${if (foldersScanned == 1) "folder" else "folders"} · $tracksFound tracks)"
+                                )
+                            }
                         }
                     )
+                }.getOrElse { err ->
+                    NasScanOutcome(
+                        errorMessage = "Could not scan ${repo.name}: ${err.message ?: "network error"}"
+                    )
+                }
+                outcome.errorMessage?.takeIf { it.isNotBlank() }?.let { warning ->
+                    nasWarnings.add(warning)
                 }
             }
         }
 
-        if (onDiscoveredBatch != null && pendingBatch.isNotEmpty()) {
-            onDiscoveredBatch(pendingBatch.toList())
-            pendingBatch.clear()
+        val remainingBatch = synchronized(scanLock) {
+            if (onDiscoveredBatch != null && pendingBatch.isNotEmpty()) {
+                val copy = pendingBatch.toList()
+                pendingBatch.clear()
+                copy
+            } else {
+                null
+            }
         }
+        remainingBatch?.let { onDiscoveredBatch?.invoke(it) }
 
         val sortedTracks = propagateSharedAlbumArtwork(
             discoveredTracks.values.sortedBy { it.title.lowercase() }
@@ -267,7 +315,8 @@ class Mp3LibraryRepository(
             uncachedTrackIds = uncachedIds,
             folderCoverUris = folderCoverMap,
             trackArtistLogoUris = trackArtistLogoMap,
-            folderNameLogoUris = folderNameLogoMap
+            folderNameLogoUris = folderNameLogoMap,
+            nasWarnings = nasWarnings
         )
     }
 

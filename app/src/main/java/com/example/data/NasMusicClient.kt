@@ -5,8 +5,14 @@ import android.util.Xml
 import com.example.model.NasProtocol
 import com.example.model.NasRepositoryConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
+import okhttp3.Dispatcher
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -20,11 +26,12 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.net.SocketTimeoutException
 import java.net.URLDecoder
-import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLException
 
 data class NasAudioFileEntry(
@@ -49,6 +56,12 @@ data class NasConnectionTestResult(
     val discoveredFolders: List<String> = emptyList()
 )
 
+data class NasScanOutcome(
+    val tracksFound: Int = 0,
+    val foldersScanned: Int = 0,
+    val errorMessage: String? = null
+)
+
 private data class SynologyEndpoints(
     val authPath: String = "auth.cgi",
     val authVersion: Int = 3,
@@ -60,7 +73,21 @@ private data class SynologySession(
     val baseUrl: String,
     val username: String,
     val sid: String,
+    val synoToken: String?,
     val endpoints: SynologyEndpoints
+)
+
+private data class DsmLoginResult(
+    val sid: String?,
+    val synoToken: String?,
+    val errorCode: Int? = null,
+    val errorMessage: String? = null
+)
+
+private data class DsmFolderResult(
+    val items: List<RemoteDirItem>?,
+    val errorCode: Int? = null,
+    val errorMessage: String? = null
 )
 
 private data class RemoteDirItem(
@@ -73,14 +100,20 @@ private data class RemoteDirItem(
 
 /**
  * Real Synology DSM File Station + WebDAV client supporting dynamic DNS URLs (e.g., *.synology.me,
- * DuckDNS, No-IP, or LAN IPs) with encrypted credential lookup, recursive MP3/cover/logo scanning,
- * byte-range ID3 reads, and authenticated HTTP/HTTPS streaming.
+ * DuckDNS, No-IP, or LAN IPs) with encrypted credential lookup, concurrent recursive MP3/cover/logo
+ * scanning, byte-range ID3 reads, and authenticated HTTP/HTTPS streaming.
  */
 class NasMusicClient(
     private val credentialStore: NasCredentialStore
 ) {
 
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .dispatcher(
+            Dispatcher().apply {
+                maxRequests = 32
+                maxRequestsPerHost = 8
+            }
+        )
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
@@ -97,6 +130,8 @@ class NasMusicClient(
     private val preferredCoverNames = setOf("cover", "folder", "front", "album", "albumart", "artwork")
     private val artistLogoFileNames = setOf("logo", "artist_logo", "band_logo", "artist-logo", "band-logo")
     private val userAgent = "MilioP3Player/1.0"
+    private val maxScanDepth = 10
+    private val maxConcurrentFolders = 6
 
     fun registerRepositories(repos: Collection<NasRepositoryConfig>) {
         val activeIds = repos.map { it.id }.toSet()
@@ -198,48 +233,106 @@ class NasMusicClient(
     suspend fun scanRepositoryAudio(
         repo: NasRepositoryConfig,
         onFolderLogoFound: (folderName: String, logoUri: Uri) -> Unit,
-        onEntryFound: (NasAudioFileEntry) -> Unit
-    ) = withContext(Dispatchers.IO) {
+        onEntryFound: (NasAudioFileEntry) -> Unit,
+        onProgress: ((folderName: String, foldersScanned: Int, tracksFound: Int) -> Unit)? = null
+    ): NasScanOutcome = withContext(Dispatchers.IO) {
         registeredConfigs[repo.id] = repo
         val password = credentialStore.getPassword(repo.id).orEmpty()
-        val parsedUrl = normalizeAndValidateServerUrl(repo.serverUrl).getOrNull() ?: return@withContext
-        val effectiveProtocol = resolveEffectiveProtocol(repo, parsedUrl, password) ?: return@withContext
+        val parsedUrl = normalizeAndValidateServerUrl(repo.serverUrl).getOrElse { err ->
+            return@withContext NasScanOutcome(errorMessage = err.message ?: "Invalid NAS URL.")
+        }
+        val (effectiveProtocol, protocolError) = try {
+            resolveEffectiveProtocolWithError(repo, parsedUrl, password)
+        } catch (e: UnknownHostException) {
+            return@withContext NasScanOutcome(
+                errorMessage = "Could not resolve ${repo.name}. Check your dynamic DNS URL or internet connection."
+            )
+        } catch (e: SocketTimeoutException) {
+            return@withContext NasScanOutcome(
+                errorMessage = "Connection to ${repo.name} timed out. Check your port forwarding and firewall."
+            )
+        } catch (e: SSLException) {
+            return@withContext NasScanOutcome(
+                errorMessage = "SSL certificate error on ${repo.name}. Use a trusted HTTPS certificate or HTTP on LAN."
+            )
+        } catch (e: Exception) {
+            return@withContext NasScanOutcome(
+                errorMessage = "Unable to connect to ${repo.name}: ${e.message ?: "network error"}"
+            )
+        }
+        if (effectiveProtocol == null) {
+            return@withContext NasScanOutcome(
+                errorMessage = protocolError ?: "Could not connect to ${repo.name}."
+            )
+        }
+
         val startPath = normalizeRemotePath(repo.remotePath)
+        val foldersScanned = AtomicInteger(0)
+        val tracksFound = AtomicInteger(0)
+        val semaphore = Semaphore(maxConcurrentFolders)
+        val rootError = AtomicReference<String?>(null)
 
         when (effectiveProtocol) {
             NasProtocol.SYNOLOGY_DSM -> {
-                val session = getOrLoginDsmSession(repo, buildBaseUrlString(parsedUrl), password)
-                    ?: return@withContext
+                val baseUrl = buildBaseUrlString(parsedUrl)
+                val (session, loginErr) = getOrLoginDsmSessionWithError(repo, baseUrl, password)
+                if (session == null) {
+                    return@withContext NasScanOutcome(
+                        errorMessage = loginErr ?: "Synology DSM login failed for ${repo.name}."
+                    )
+                }
+                val sessionRef = AtomicReference(session)
+
                 if (startPath == "/") {
-                    val shares = listDsmShares(session)
+                    val shares = listDsmShares(sessionRef.get())
+                    if (shares.isEmpty()) {
+                        return@withContext NasScanOutcome(
+                            errorMessage = "Signed in to ${repo.name}, but no shared folders are visible to this user."
+                        )
+                    }
                     val preferredShares = shares.filter {
                         val lower = it.name.lowercase()
                         lower == "music" || lower == "mp3" || lower == "audio"
                     }.ifEmpty { shares }
-                    for (share in preferredShares) {
-                        walkDsmDirectory(
-                            repo = repo,
-                            session = session,
-                            password = password,
-                            dirPath = share.path,
-                            folderStack = listOf(share.name),
-                            inheritedArtistLogoUri = null,
-                            onFolderLogoFound = onFolderLogoFound,
-                            onEntryFound = onEntryFound,
-                            depth = 0
-                        )
+                    coroutineScope {
+                        preferredShares.map { share ->
+                            async {
+                                walkDsmDirectory(
+                                    repo = repo,
+                                    sessionRef = sessionRef,
+                                    password = password,
+                                    dirPath = share.path,
+                                    folderStack = listOf(share.name),
+                                    inheritedArtistLogoUri = null,
+                                    semaphore = semaphore,
+                                    foldersScanned = foldersScanned,
+                                    tracksFound = tracksFound,
+                                    rootError = rootError,
+                                    onFolderLogoFound = onFolderLogoFound,
+                                    onEntryFound = onEntryFound,
+                                    onProgress = onProgress,
+                                    depth = 0
+                                )
+                            }
+                        }.awaitAll()
                     }
                 } else {
-                    val rootName = startPath.trim('/').substringAfterLast('/', "")
+                    val effectiveStartPath = resolveDsmStartPath(sessionRef.get(), startPath)
+                    val rootName = effectiveStartPath.trim('/').substringAfterLast('/', "")
                     walkDsmDirectory(
                         repo = repo,
-                        session = session,
+                        sessionRef = sessionRef,
                         password = password,
-                        dirPath = startPath,
+                        dirPath = effectiveStartPath,
                         folderStack = if (rootName.isNotBlank()) listOf(rootName) else emptyList(),
                         inheritedArtistLogoUri = null,
+                        semaphore = semaphore,
+                        foldersScanned = foldersScanned,
+                        tracksFound = tracksFound,
+                        rootError = rootError,
                         onFolderLogoFound = onFolderLogoFound,
                         onEntryFound = onEntryFound,
+                        onProgress = onProgress,
                         depth = 0
                     )
                 }
@@ -254,14 +347,25 @@ class NasMusicClient(
                     dirPath = startPath,
                     folderStack = if (rootName.isNotBlank()) listOf(rootName) else emptyList(),
                     inheritedArtistLogoUri = null,
+                    semaphore = semaphore,
+                    foldersScanned = foldersScanned,
+                    tracksFound = tracksFound,
+                    rootError = rootError,
                     onFolderLogoFound = onFolderLogoFound,
                     onEntryFound = onEntryFound,
+                    onProgress = onProgress,
                     depth = 0
                 )
             }
 
             NasProtocol.AUTO -> Unit
         }
+
+        NasScanOutcome(
+            tracksFound = tracksFound.get(),
+            foldersScanned = foldersScanned.get(),
+            errorMessage = if (tracksFound.get() == 0) rootError.get() else null
+        )
     }
 
     suspend fun scanRepositoryLogosOnly(
@@ -334,13 +438,17 @@ class NasMusicClient(
             NasProtocol.SYNOLOGY_DSM -> {
                 val session = getOrLoginDsmSession(repo, buildBaseUrlString(parsedUrl), password)
                     ?: return@withContext null
-                val downloadUrl = buildDsmDownloadUrl(session, remotePath)
+                val downloadUrl = buildDsmDownloadUrl(session, remotePath) ?: return@withContext null
+                val headers = LinkedHashMap<String, String>().apply {
+                    put("Cookie", "id=${session.sid}")
+                    put("User-Agent", userAgent)
+                    if (!session.synoToken.isNullOrBlank()) {
+                        put("X-SYNO-TOKEN", session.synoToken)
+                    }
+                }
                 NasPlaybackSource(
-                    streamUri = Uri.parse(downloadUrl),
-                    headers = mapOf(
-                        "Cookie" to "id=${session.sid}",
-                        "User-Agent" to userAgent
-                    )
+                    streamUri = Uri.parse(downloadUrl.toString()),
+                    headers = headers
                 )
             }
 
@@ -399,22 +507,23 @@ class NasMusicClient(
             )
 
         val loginOutcome = loginDsm(baseUrl, endpoints, username, password)
-        val sid = loginOutcome.first
-        if (sid == null) {
+        val sid = loginOutcome.sid
+        if (sid.isNullOrBlank()) {
             return NasConnectionTestResult(
                 success = false,
-                message = loginOutcome.second ?: "Synology DSM login failed.",
+                message = loginOutcome.errorMessage ?: "Synology DSM login failed.",
                 detectedProtocol = NasProtocol.SYNOLOGY_DSM
             )
         }
 
-        val session = SynologySession(baseUrl, username, sid, endpoints)
+        val session = SynologySession(baseUrl, username, sid, loginOutcome.synoToken, endpoints)
         val shares = listDsmShares(session)
         val sharePaths = shares.map { it.path }.sorted()
 
         if (remotePath != "/") {
-            val listing = listDsmFolder(session, remotePath)
-            if (listing == null) {
+            val effectivePath = resolveDsmStartPath(session, remotePath)
+            val listing = listDsmFolder(session, effectivePath)
+            if (listing.items == null) {
                 val hint = if (sharePaths.isNotEmpty()) {
                     " Available folders: ${sharePaths.take(5).joinToString(", ")}"
                 } else {
@@ -422,7 +531,8 @@ class NasMusicClient(
                 }
                 return NasConnectionTestResult(
                     success = false,
-                    message = "Signed in to Synology DSM, but folder \"$remotePath\" was not found.$hint",
+                    message = listing.errorMessage?.let { "$it$hint" }
+                        ?: "Signed in to Synology DSM, but folder \"$remotePath\" was not found.$hint",
                     detectedProtocol = NasProtocol.SYNOLOGY_DSM,
                     discoveredFolders = sharePaths
                 )
@@ -443,7 +553,16 @@ class NasMusicClient(
     }
 
     private fun queryDsmEndpoints(baseUrl: String): SynologyEndpoints? {
-        val url = "$baseUrl/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query&query=SYNO.API.Auth,SYNO.FileStation.List,SYNO.FileStation.Download"
+        val url = buildDsmApiUrl(
+            baseUrl = baseUrl,
+            cgiPath = "query.cgi",
+            params = mapOf(
+                "api" to "SYNO.API.Info",
+                "version" to "1",
+                "method" to "query",
+                "query" to "SYNO.API.Auth,SYNO.FileStation.List,SYNO.FileStation.Download"
+            )
+        ) ?: return null
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", userAgent)
@@ -461,7 +580,7 @@ class NasMusicClient(
                 val listObj = data.optJSONObject("SYNO.FileStation.List")
                 val dlObj = data.optJSONObject("SYNO.FileStation.Download")
                 if (authObj == null || listObj == null) return@use null
-                val maxAuthVer = authObj.optInt("maxVersion", 3).coerceIn(2, 3)
+                val maxAuthVer = authObj.optInt("maxVersion", 3).coerceIn(2, 7)
                 val safeAuthPath = sanitizeDsmCgiPath(authObj.optString("path", "auth.cgi"), "auth.cgi")
                 val safeListPath = sanitizeDsmCgiPath(listObj.optString("path", "entry.cgi"), "entry.cgi")
                 val safeDownloadPath = sanitizeDsmCgiPath(dlObj?.optString("path", "entry.cgi").orEmpty(), "entry.cgi")
@@ -486,46 +605,120 @@ class NasMusicClient(
         return if (validChars) cleaned else fallback
     }
 
+    private fun buildDsmApiUrl(
+        baseUrl: String,
+        cgiPath: String,
+        params: Map<String, String>
+    ): HttpUrl? {
+        val parsed = baseUrl.toHttpUrlOrNull() ?: return null
+        val builder = parsed.newBuilder()
+            .encodedPath("/")
+            .query(null)
+            .fragment(null)
+            .addPathSegment("webapi")
+        cgiPath.split('/').filter { it.isNotBlank() }.forEach { builder.addPathSegment(it) }
+        params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+        return runCatching { builder.build() }.getOrNull()
+    }
+
+    private fun Request.Builder.withDsmAuth(session: SynologySession): Request.Builder {
+        header("Cookie", "id=${session.sid}")
+        header("User-Agent", userAgent)
+        if (!session.synoToken.isNullOrBlank()) {
+            header("X-SYNO-TOKEN", session.synoToken)
+        }
+        return this
+    }
+
     private fun loginDsm(
         baseUrl: String,
         endpoints: SynologyEndpoints,
         username: String,
         password: String
-    ): Pair<String?, String?> {
-        val formBody = FormBody.Builder()
+    ): DsmLoginResult {
+        val primary = executeDsmLoginAttempt(baseUrl, endpoints.authPath, endpoints.authVersion, username, password)
+        if (!primary.sid.isNullOrBlank()) return primary
+        // Fallback to v3 if a newer DSM version or reverse proxy rejects v6/v7 login parameters
+        if (endpoints.authVersion > 3 && primary.errorCode in setOf(102, 103, 104, 117)) {
+            return executeDsmLoginAttempt(baseUrl, endpoints.authPath, 3, username, password)
+        }
+        return primary
+    }
+
+    private fun executeDsmLoginAttempt(
+        baseUrl: String,
+        authPath: String,
+        authVersion: Int,
+        username: String,
+        password: String
+    ): DsmLoginResult {
+        val formBuilder = FormBody.Builder()
             .add("api", "SYNO.API.Auth")
-            .add("version", endpoints.authVersion.toString())
+            .add("version", authVersion.toString())
             .add("method", "login")
             .add("account", username)
             .add("passwd", password)
             .add("session", "FileStation")
-            .add("format", "sid")
-            .build()
+            .add("format", "cookie")
+        if (authVersion >= 3) {
+            formBuilder.add("enable_syno_token", "yes")
+        }
+
+        val url = buildDsmApiUrl(baseUrl, authPath, emptyMap())
+            ?: return DsmLoginResult(null, null, errorMessage = "Invalid Synology login URL.")
 
         val request = Request.Builder()
-            .url("$baseUrl/webapi/${endpoints.authPath}")
+            .url(url)
             .header("User-Agent", userAgent)
-            .post(formBody)
+            .post(formBuilder.build())
             .build()
 
         return httpClient.newCall(request).execute().use { resp ->
             val body = resp.body?.string().orEmpty()
             if (!resp.isSuccessful || !body.trimStart().startsWith("{")) {
-                return@use null to "Synology login endpoint returned HTTP ${resp.code}."
+                return@use DsmLoginResult(
+                    sid = null,
+                    synoToken = null,
+                    errorMessage = "Synology login endpoint returned HTTP ${resp.code}."
+                )
             }
             val json = JSONObject(body)
             if (json.optBoolean("success", false)) {
-                val sid = json.optJSONObject("data")?.optString("sid").orEmpty()
+                val data = json.optJSONObject("data")
+                val sidFromBody = data?.optString("sid").orEmpty().trim()
+                val sidFromCookie = extractCookieValue(resp.headers("Set-Cookie"), "id").orEmpty().trim()
+                val sid = sidFromBody.ifBlank { sidFromCookie }
+                val synoToken = data?.optString("synotoken")?.trim()?.takeIf { it.isNotBlank() }
                 if (sid.isNotBlank()) {
-                    sid to null
+                    DsmLoginResult(sid = sid, synoToken = synoToken)
                 } else {
-                    null to "Synology login succeeded without a session token."
+                    DsmLoginResult(
+                        sid = null,
+                        synoToken = null,
+                        errorMessage = "Synology login succeeded without a session cookie."
+                    )
                 }
             } else {
                 val code = json.optJSONObject("error")?.optInt("code", -1) ?: -1
-                null to mapSynologyError(code)
+                DsmLoginResult(
+                    sid = null,
+                    synoToken = null,
+                    errorCode = code,
+                    errorMessage = mapSynologyError(code)
+                )
             }
         }
+    }
+
+    private fun extractCookieValue(setCookieHeaders: List<String>, cookieName: String): String? {
+        val prefix = "$cookieName="
+        for (header in setCookieHeaders) {
+            val firstPart = header.substringBefore(';').trim()
+            if (firstPart.startsWith(prefix, ignoreCase = true)) {
+                return firstPart.substring(prefix.length).trim()
+            }
+        }
+        return null
     }
 
     private fun getOrLoginDsmSession(
@@ -534,29 +727,73 @@ class NasMusicClient(
         password: String,
         forceRefresh: Boolean = false
     ): SynologySession? {
+        return getOrLoginDsmSessionWithError(repo, baseUrl, password, forceRefresh).first
+    }
+
+    private fun getOrLoginDsmSessionWithError(
+        repo: NasRepositoryConfig,
+        baseUrl: String,
+        password: String,
+        forceRefresh: Boolean = false
+    ): Pair<SynologySession?, String?> {
         if (!forceRefresh) {
             val existing = dsmSessions[repo.id]
             if (existing != null && existing.baseUrl == baseUrl && existing.username == repo.username) {
-                return existing
+                return existing to null
             }
         }
-        val endpoints = queryDsmEndpoints(baseUrl) ?: return null
-        val (sid, _) = runCatching {
+        val endpoints = queryDsmEndpoints(baseUrl)
+            ?: return null to "Synology DSM File Station API was not reachable at ${repo.serverUrl}."
+        val loginResult = runCatching {
             loginDsm(baseUrl, endpoints, repo.username, password)
-        }.getOrDefault(null to null)
-        if (sid.isNullOrBlank()) return null
-        val session = SynologySession(baseUrl, repo.username, sid, endpoints)
+        }.getOrElse { err ->
+            return null to "Could not sign in to ${repo.name}: ${err.message ?: "network error"}"
+        }
+        if (loginResult.sid.isNullOrBlank()) {
+            return null to (loginResult.errorMessage ?: "Synology DSM login failed.")
+        }
+        val session = SynologySession(
+            baseUrl = baseUrl,
+            username = repo.username,
+            sid = loginResult.sid,
+            synoToken = loginResult.synoToken,
+            endpoints = endpoints
+        )
         dsmSessions[repo.id] = session
-        return session
+        return session to null
+    }
+
+    private fun resolveDsmStartPath(session: SynologySession, startPath: String): String {
+        val strippedVolume = stripLeadingVolumeSegment(startPath)
+        if (strippedVolume == startPath) return startPath
+        val directCheck = listDsmFolder(session, startPath)
+        if (directCheck.items != null) return startPath
+        if (directCheck.errorCode == 408) {
+            val fallbackCheck = listDsmFolder(session, strippedVolume)
+            if (fallbackCheck.items != null) return strippedVolume
+        }
+        return startPath
+    }
+
+    private fun stripLeadingVolumeSegment(path: String): String {
+        val normalized = normalizeRemotePath(path)
+        val match = Regex("^/volume\\d+(/.*)$", RegexOption.IGNORE_CASE).matchEntire(normalized)
+        return match?.groupValues?.getOrNull(1) ?: normalized
     }
 
     private fun listDsmShares(session: SynologySession): List<RemoteDirItem> {
-        val url = "${session.baseUrl}/webapi/${session.endpoints.listPath}" +
-            "?api=SYNO.FileStation.List&version=2&method=list_share"
+        val url = buildDsmApiUrl(
+            baseUrl = session.baseUrl,
+            cgiPath = session.endpoints.listPath,
+            params = mapOf(
+                "api" to "SYNO.FileStation.List",
+                "version" to "2",
+                "method" to "list_share"
+            )
+        ) ?: return emptyList()
         val request = Request.Builder()
             .url(url)
-            .header("Cookie", "id=${session.sid}")
-            .header("User-Agent", userAgent)
+            .withDsmAuth(session)
             .get()
             .build()
 
@@ -590,33 +827,51 @@ class NasMusicClient(
     private fun listDsmFolder(
         session: SynologySession,
         folderPath: String
-    ): List<RemoteDirItem>? {
+    ): DsmFolderResult {
         val allItems = ArrayList<RemoteDirItem>()
         var offset = 0
         val pageSize = 1000
-        val encodedPath = URLEncoder.encode(folderPath, StandardCharsets.UTF_8.name())
-        val encodedAdditional = URLEncoder.encode("[\"size\"]", StandardCharsets.UTF_8.name())
 
         while (true) {
-            val url = "${session.baseUrl}/webapi/${session.endpoints.listPath}" +
-                "?api=SYNO.FileStation.List&version=2&method=list" +
-                "&folder_path=$encodedPath&additional=$encodedAdditional" +
-                "&limit=$pageSize&offset=$offset"
+            val url = buildDsmApiUrl(
+                baseUrl = session.baseUrl,
+                cgiPath = session.endpoints.listPath,
+                params = mapOf(
+                    "api" to "SYNO.FileStation.List",
+                    "version" to "2",
+                    "method" to "list",
+                    "folder_path" to folderPath,
+                    "additional" to "[\"size\"]",
+                    "limit" to pageSize.toString(),
+                    "offset" to offset.toString()
+                )
+            ) ?: return DsmFolderResult(null, errorMessage = "Invalid NAS folder URL.")
+
             val request = Request.Builder()
                 .url(url)
-                .header("Cookie", "id=${session.sid}")
-                .header("User-Agent", userAgent)
+                .withDsmAuth(session)
                 .get()
                 .build()
 
-            val pageResult = runCatching {
+            val pageOutcome = runCatching {
                 httpClient.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val json = JSONObject(resp.body?.string().orEmpty())
-                    if (!json.optBoolean("success", false)) return@use null
-                    val data = json.optJSONObject("data") ?: return@use null
+                    if (!resp.isSuccessful) {
+                        return@use Triple(null as Pair<Int, List<RemoteDirItem>>?, resp.code, "NAS returned HTTP ${resp.code}.")
+                    }
+                    val body = resp.body?.string().orEmpty()
+                    if (!body.trimStart().startsWith("{")) {
+                        return@use Triple(null, null, "Unexpected response from Synology File Station.")
+                    }
+                    val json = JSONObject(body)
+                    if (!json.optBoolean("success", false)) {
+                        val errCode = json.optJSONObject("error")?.optInt("code", -1) ?: -1
+                        return@use Triple(null, errCode, mapFileStationError(errCode, folderPath))
+                    }
+                    val data = json.optJSONObject("data")
+                        ?: return@use Triple(null, null, "Missing folder data from NAS.")
                     val total = data.optInt("total", 0)
-                    val files = data.optJSONArray("files") ?: return@use (total to emptyList<RemoteDirItem>())
+                    val files = data.optJSONArray("files")
+                        ?: return@use Triple(total to emptyList<RemoteDirItem>(), null, null)
                     val items = ArrayList<RemoteDirItem>(files.length())
                     for (i in 0 until files.length()) {
                         val obj = files.optJSONObject(i) ?: continue
@@ -635,37 +890,67 @@ class NasMusicClient(
                             )
                         )
                     }
-                    total to items
+                    Triple(total to items, null, null)
                 }
-            }.getOrNull() ?: return null
+            }.getOrElse { err ->
+                return DsmFolderResult(null, errorMessage = "Failed reading \"$folderPath\": ${err.message ?: "network error"}")
+            }
 
-            allItems.addAll(pageResult.second)
-            offset += pageResult.second.size
-            if (pageResult.second.isEmpty() || offset >= pageResult.first) {
+            val pageData = pageOutcome.first
+                ?: return DsmFolderResult(null, errorCode = pageOutcome.second, errorMessage = pageOutcome.third)
+
+            allItems.addAll(pageData.second)
+            offset += pageData.second.size
+            if (pageData.second.isEmpty() || offset >= pageData.first) {
                 break
             }
         }
-        return allItems
+        return DsmFolderResult(items = allItems)
     }
 
-    private fun walkDsmDirectory(
+    private suspend fun walkDsmDirectory(
         repo: NasRepositoryConfig,
-        session: SynologySession,
+        sessionRef: AtomicReference<SynologySession>,
         password: String,
         dirPath: String,
         folderStack: List<String>,
         inheritedArtistLogoUri: Uri?,
+        semaphore: Semaphore,
+        foldersScanned: AtomicInteger,
+        tracksFound: AtomicInteger,
+        rootError: AtomicReference<String?>,
         onFolderLogoFound: (folderName: String, logoUri: Uri) -> Unit,
         onEntryFound: (NasAudioFileEntry) -> Unit,
+        onProgress: ((folderName: String, foldersScanned: Int, tracksFound: Int) -> Unit)?,
         depth: Int
     ) {
-        if (depth > 8) return
-        var activeSession = session
-        val items = listDsmFolder(activeSession, dirPath) ?: run {
-            val refreshed = getOrLoginDsmSession(repo, activeSession.baseUrl, password, forceRefresh = true)
-                ?: return
-            activeSession = refreshed
-            listDsmFolder(activeSession, dirPath) ?: return
+        if (depth > maxScanDepth) return
+
+        // Hold semaphore ONLY for the HTTP listing call, never while awaiting recursive children
+        val listing = semaphore.withPermit {
+            val activeSession = sessionRef.get()
+            val firstTry = listDsmFolder(activeSession, dirPath)
+            if (firstTry.items != null) {
+                firstTry
+            } else if (firstTry.errorCode in setOf(105, 106, 107, 119, 401, 403)) {
+                val refreshed = getOrLoginDsmSession(repo, activeSession.baseUrl, password, forceRefresh = true)
+                if (refreshed != null) {
+                    sessionRef.set(refreshed)
+                    listDsmFolder(refreshed, dirPath)
+                } else {
+                    firstTry
+                }
+            } else {
+                firstTry
+            }
+        }
+
+        val items = listing.items
+        if (items == null) {
+            if (depth == 0) {
+                rootError.compareAndSet(null, listing.errorMessage ?: "Could not open folder \"$dirPath\" on NAS.")
+            }
+            return
         }
 
         val subDirs = ArrayList<RemoteDirItem>()
@@ -702,6 +987,7 @@ class NasMusicClient(
         val folderCoverUri = preferredCoverUri ?: fallbackCoverUri
 
         for (audio in audioFiles) {
+            tracksFound.incrementAndGet()
             onEntryFound(
                 NasAudioFileEntry(
                     uri = buildNasUri(repo.id, audio.path),
@@ -715,18 +1001,33 @@ class NasMusicClient(
             )
         }
 
-        for (sub in subDirs) {
-            walkDsmDirectory(
-                repo = repo,
-                session = activeSession,
-                password = password,
-                dirPath = sub.path,
-                folderStack = folderStack + sub.name,
-                inheritedArtistLogoUri = effectiveLogoUri,
-                onFolderLogoFound = onFolderLogoFound,
-                onEntryFound = onEntryFound,
-                depth = depth + 1
-            )
+        val scannedNow = foldersScanned.incrementAndGet()
+        val displayFolder = folderStack.lastOrNull()?.takeIf { it.isNotBlank() } ?: dirPath
+        onProgress?.invoke(displayFolder, scannedNow, tracksFound.get())
+
+        if (subDirs.isNotEmpty() && depth < maxScanDepth) {
+            coroutineScope {
+                subDirs.map { sub ->
+                    async {
+                        walkDsmDirectory(
+                            repo = repo,
+                            sessionRef = sessionRef,
+                            password = password,
+                            dirPath = sub.path,
+                            folderStack = folderStack + sub.name,
+                            inheritedArtistLogoUri = effectiveLogoUri,
+                            semaphore = semaphore,
+                            foldersScanned = foldersScanned,
+                            tracksFound = tracksFound,
+                            rootError = rootError,
+                            onFolderLogoFound = onFolderLogoFound,
+                            onEntryFound = onEntryFound,
+                            onProgress = onProgress,
+                            depth = depth + 1
+                        )
+                    }
+                }.awaitAll()
+            }
         }
     }
 
@@ -739,13 +1040,13 @@ class NasMusicClient(
         found: MutableMap<String, Uri>,
         depth: Int
     ) {
-        if (depth > 8) return
+        if (depth > maxScanDepth) return
         var activeSession = session
-        val items = listDsmFolder(activeSession, dirPath) ?: run {
+        val items = listDsmFolder(activeSession, dirPath).items ?: run {
             val refreshed = getOrLoginDsmSession(repo, activeSession.baseUrl, password, forceRefresh = true)
                 ?: return
             activeSession = refreshed
-            listDsmFolder(activeSession, dirPath) ?: return
+            listDsmFolder(activeSession, dirPath).items ?: return
         }
 
         val subDirs = ArrayList<RemoteDirItem>()
@@ -782,10 +1083,18 @@ class NasMusicClient(
         }
     }
 
-    private fun buildDsmDownloadUrl(session: SynologySession, remotePath: String): String {
-        val encodedPath = URLEncoder.encode(remotePath, StandardCharsets.UTF_8.name())
-        return "${session.baseUrl}/webapi/${session.endpoints.downloadPath}" +
-            "?api=SYNO.FileStation.Download&version=2&method=download&path=$encodedPath&mode=open"
+    private fun buildDsmDownloadUrl(session: SynologySession, remotePath: String): HttpUrl? {
+        return buildDsmApiUrl(
+            baseUrl = session.baseUrl,
+            cgiPath = session.endpoints.downloadPath,
+            params = mapOf(
+                "api" to "SYNO.FileStation.Download",
+                "version" to "2",
+                "method" to "download",
+                "path" to remotePath,
+                "mode" to "open"
+            )
+        )
     }
 
     private fun fetchDsmBytes(
@@ -798,11 +1107,10 @@ class NasMusicClient(
         for (attempt in 0..1) {
             val session = getOrLoginDsmSession(repo, baseUrl, password, forceRefresh = attempt > 0)
                 ?: return null
-            val url = buildDsmDownloadUrl(session, remotePath)
+            val url = buildDsmDownloadUrl(session, remotePath) ?: return null
             val reqBuilder = Request.Builder()
                 .url(url)
-                .header("Cookie", "id=${session.sid}")
-                .header("User-Agent", userAgent)
+                .withDsmAuth(session)
                 .get()
             if (maxBytes > 0L) {
                 reqBuilder.header("Range", "bytes=0-${maxBytes - 1}")
@@ -877,13 +1185,14 @@ class NasMusicClient(
         }
     }
 
-    private fun listWebDavFolder(
+    private fun listWebDavFolderWithError(
         baseUrl: HttpUrl,
         dirPath: String,
         username: String,
         password: String
-    ): List<RemoteDirItem>? {
-        val targetUrl = buildWebDavUrl(baseUrl, dirPath) ?: return null
+    ): DsmFolderResult {
+        val targetUrl = buildWebDavUrl(baseUrl, dirPath)
+            ?: return DsmFolderResult(null, errorMessage = "Invalid WebDAV folder path \"$dirPath\".")
         val authHeader = Credentials.basic(username, password, StandardCharsets.UTF_8)
         val req = Request.Builder()
             .url(targetUrl)
@@ -895,26 +1204,69 @@ class NasMusicClient(
 
         return runCatching {
             httpClient.newCall(req).execute().use { resp ->
-                if (resp.code != 207 && !resp.isSuccessful) return@use null
-                val xml = resp.body?.string().orEmpty()
-                parseWebDavPropfind(xml, targetUrl.encodedPath)
+                when {
+                    resp.code == 207 || resp.isSuccessful -> {
+                        val xml = resp.body?.string().orEmpty()
+                        DsmFolderResult(items = parseWebDavPropfind(xml, targetUrl.encodedPath))
+                    }
+                    resp.code == 401 || resp.code == 403 -> DsmFolderResult(
+                        items = null,
+                        errorCode = resp.code,
+                        errorMessage = "WebDAV authentication failed (HTTP ${resp.code}). Check username and password."
+                    )
+                    resp.code == 404 -> DsmFolderResult(
+                        items = null,
+                        errorCode = resp.code,
+                        errorMessage = "Folder \"$dirPath\" was not found on WebDAV server (HTTP 404)."
+                    )
+                    else -> DsmFolderResult(
+                        items = null,
+                        errorCode = resp.code,
+                        errorMessage = "WebDAV server returned HTTP ${resp.code} for \"$dirPath\"."
+                    )
+                }
             }
-        }.getOrNull()
+        }.getOrElse { err ->
+            DsmFolderResult(null, errorMessage = "WebDAV error on \"$dirPath\": ${err.message ?: "network error"}")
+        }
     }
 
-    private fun walkWebDavDirectory(
+    private fun listWebDavFolder(
+        baseUrl: HttpUrl,
+        dirPath: String,
+        username: String,
+        password: String
+    ): List<RemoteDirItem>? {
+        return listWebDavFolderWithError(baseUrl, dirPath, username, password).items
+    }
+
+    private suspend fun walkWebDavDirectory(
         repo: NasRepositoryConfig,
         baseUrl: HttpUrl,
         password: String,
         dirPath: String,
         folderStack: List<String>,
         inheritedArtistLogoUri: Uri?,
+        semaphore: Semaphore,
+        foldersScanned: AtomicInteger,
+        tracksFound: AtomicInteger,
+        rootError: AtomicReference<String?>,
         onFolderLogoFound: (folderName: String, logoUri: Uri) -> Unit,
         onEntryFound: (NasAudioFileEntry) -> Unit,
+        onProgress: ((folderName: String, foldersScanned: Int, tracksFound: Int) -> Unit)?,
         depth: Int
     ) {
-        if (depth > 8) return
-        val items = listWebDavFolder(baseUrl, dirPath, repo.username, password) ?: return
+        if (depth > maxScanDepth) return
+        val listing = semaphore.withPermit {
+            listWebDavFolderWithError(baseUrl, dirPath, repo.username, password)
+        }
+        val items = listing.items
+        if (items == null) {
+            if (depth == 0) {
+                rootError.compareAndSet(null, listing.errorMessage ?: "Could not open WebDAV folder \"$dirPath\".")
+            }
+            return
+        }
 
         val subDirs = ArrayList<RemoteDirItem>()
         val audioFiles = ArrayList<RemoteDirItem>()
@@ -950,6 +1302,7 @@ class NasMusicClient(
         val folderCoverUri = preferredCoverUri ?: fallbackCoverUri
 
         for (audio in audioFiles) {
+            tracksFound.incrementAndGet()
             onEntryFound(
                 NasAudioFileEntry(
                     uri = buildNasUri(repo.id, audio.path),
@@ -963,18 +1316,33 @@ class NasMusicClient(
             )
         }
 
-        for (sub in subDirs) {
-            walkWebDavDirectory(
-                repo = repo,
-                baseUrl = baseUrl,
-                password = password,
-                dirPath = sub.path,
-                folderStack = folderStack + sub.name,
-                inheritedArtistLogoUri = effectiveLogoUri,
-                onFolderLogoFound = onFolderLogoFound,
-                onEntryFound = onEntryFound,
-                depth = depth + 1
-            )
+        val scannedNow = foldersScanned.incrementAndGet()
+        val displayFolder = folderStack.lastOrNull()?.takeIf { it.isNotBlank() } ?: dirPath
+        onProgress?.invoke(displayFolder, scannedNow, tracksFound.get())
+
+        if (subDirs.isNotEmpty() && depth < maxScanDepth) {
+            coroutineScope {
+                subDirs.map { sub ->
+                    async {
+                        walkWebDavDirectory(
+                            repo = repo,
+                            baseUrl = baseUrl,
+                            password = password,
+                            dirPath = sub.path,
+                            folderStack = folderStack + sub.name,
+                            inheritedArtistLogoUri = effectiveLogoUri,
+                            semaphore = semaphore,
+                            foldersScanned = foldersScanned,
+                            tracksFound = tracksFound,
+                            rootError = rootError,
+                            onFolderLogoFound = onFolderLogoFound,
+                            onEntryFound = onEntryFound,
+                            onProgress = onProgress,
+                            depth = depth + 1
+                        )
+                    }
+                }.awaitAll()
+            }
         }
     }
 
@@ -1147,23 +1515,37 @@ class NasMusicClient(
         parsedUrl: HttpUrl,
         password: String
     ): NasProtocol? {
-        if (repo.protocol != NasProtocol.AUTO) return repo.protocol
-        resolvedProtocols[repo.id]?.let { return it }
+        return resolveEffectiveProtocolWithError(repo, parsedUrl, password).first
+    }
+
+    private fun resolveEffectiveProtocolWithError(
+        repo: NasRepositoryConfig,
+        parsedUrl: HttpUrl,
+        password: String
+    ): Pair<NasProtocol?, String?> {
+        if (repo.protocol != NasProtocol.AUTO) return repo.protocol to null
+        resolvedProtocols[repo.id]?.let { return it to null }
 
         val baseUrlStr = buildBaseUrlString(parsedUrl)
         val endpoints = queryDsmEndpoints(baseUrlStr)
         if (endpoints != null) {
-            val (sid, _) = runCatching {
-                loginDsm(baseUrlStr, endpoints, repo.username, password)
-            }.getOrDefault(null to null)
-            if (!sid.isNullOrBlank()) {
-                dsmSessions[repo.id] = SynologySession(baseUrlStr, repo.username, sid, endpoints)
+            val loginResult = loginDsm(baseUrlStr, endpoints, repo.username, password)
+            if (!loginResult.sid.isNullOrBlank()) {
+                dsmSessions[repo.id] = SynologySession(
+                    baseUrl = baseUrlStr,
+                    username = repo.username,
+                    sid = loginResult.sid,
+                    synoToken = loginResult.synoToken,
+                    endpoints = endpoints
+                )
                 resolvedProtocols[repo.id] = NasProtocol.SYNOLOGY_DSM
-                return NasProtocol.SYNOLOGY_DSM
+                return NasProtocol.SYNOLOGY_DSM to null
             }
+            // Server IS a Synology DSM endpoint, so surface the real DSM login error instead of masking it
+            return null to (loginResult.errorMessage ?: "Synology DSM login failed.")
         }
         resolvedProtocols[repo.id] = NasProtocol.WEBDAV
-        return NasProtocol.WEBDAV
+        return NasProtocol.WEBDAV to null
     }
 
     private fun buildBaseUrlString(url: HttpUrl): String {
@@ -1243,6 +1625,14 @@ class NasMusicClient(
         406 -> "Enforce 2-step verification is enabled on this account."
         407 -> "This device's IP is currently blocked by DSM Auto Block."
         else -> "Synology DSM login failed (error $code)."
+    }
+
+    private fun mapFileStationError(code: Int, folderPath: String): String = when (code) {
+        105, 106, 107, 119 -> "Synology session expired. Please try rescanning."
+        400, 401 -> "Invalid NAS folder path \"$folderPath\"."
+        402, 403 -> "Permission denied for folder \"$folderPath\" on NAS."
+        408 -> "Folder \"$folderPath\" was not found on your Synology NAS."
+        else -> "Synology File Station error $code on \"$folderPath\"."
     }
 
     companion object {

@@ -359,14 +359,22 @@ fun LibraryScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(
+                    modifier = Modifier.padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     Text(
-                        text = "Discovering MP3 library in background…",
+                        text = uiState.scanStatusText ?: "Discovering MP3 library in background…",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Tracks will appear automatically as folders are indexed.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -399,17 +407,20 @@ fun LibraryScreen(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = if (showDiscoveryStrip) {
-                                    "SYNCING MP3 LIBRARY IN BACKGROUND"
+                                    uiState.scanStatusText ?: "SYNCING MP3 LIBRARY IN BACKGROUND"
                                 } else {
                                     "LOADING TAGS & ALBUM COVERS"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
                             Text(
                                 text = if (showDiscoveryStrip) {
@@ -418,7 +429,8 @@ fun LibraryScreen(
                                     "${uiState.enrichmentCompleted} / ${uiState.enrichmentTotal}"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
                         if (showDiscoveryStrip) {

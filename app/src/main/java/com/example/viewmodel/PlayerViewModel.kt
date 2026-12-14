@@ -55,6 +55,7 @@ data class PlayerUiState(
     val nasRepositories: List<NasRepositoryConfig> = emptyList(),
     val isScanningLibrary: Boolean = false,
     val isDiscoveringInBackground: Boolean = false,
+    val scanStatusText: String? = null,
     val isInitialHydrationComplete: Boolean = false,
     val enrichmentCompleted: Int = 0,
     val enrichmentTotal: Int = 0,
@@ -808,6 +809,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     currentQueueIndex = -1,
                     isScanningLibrary = false,
                     isDiscoveringInBackground = false,
+                    scanStatusText = null,
                     enrichmentCompleted = 0,
                     enrichmentTotal = 0,
                     selectedArtistFilter = null,
@@ -840,12 +842,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         tracks = emptyList(),
                         isScanningLibrary = false,
                         isDiscoveringInBackground = false,
+                        scanStatusText = null,
                         isInitialHydrationComplete = true,
                         enrichmentCompleted = 0,
                         enrichmentTotal = 0
                     )
                 }
                 return@launch
+            }
+
+            val initialScanStatus = when {
+                nasRepos.isNotEmpty() -> "Connecting to ${nasRepos.first().name}…"
+                else -> "Scanning music folders…"
             }
 
             if (_uiState.value.tracks.isEmpty()) {
@@ -856,6 +864,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             tracks = cachedTracks,
                             isScanningLibrary = false,
                             isDiscoveringInBackground = true,
+                            scanStatusText = initialScanStatus,
                             isInitialHydrationComplete = true
                         )
                     }
@@ -865,6 +874,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         it.copy(
                             isScanningLibrary = false,
                             isDiscoveringInBackground = true,
+                            scanStatusText = initialScanStatus,
                             isInitialHydrationComplete = true
                         )
                     }
@@ -874,17 +884,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         isScanningLibrary = false,
                         isDiscoveringInBackground = true,
+                        scanStatusText = initialScanStatus,
                         isInitialHydrationComplete = true
                     )
                 }
             }
 
             val hadCachedTracks = _uiState.value.tracks.isNotEmpty()
+            val shouldStreamBatches = !hadCachedTracks || nasRepos.isNotEmpty()
             val fastResult = libraryRepository.discoverTracksInBackground(
                 folderUris = folderUris,
                 fileUris = fileUris,
                 nasRepos = nasRepos,
-                onDiscoveredBatch = if (!hadCachedTracks) {
+                onDiscoveredBatch = if (shouldStreamBatches) {
                     { batch ->
                         _uiState.update { state ->
                             val existingById = state.tracks.associateBy { it.id }.toMutableMap()
@@ -895,6 +907,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 } else {
                     null
+                },
+                onScanProgress = { statusText ->
+                    _uiState.update { it.copy(scanStatusText = statusText) }
                 }
             )
 
@@ -906,12 +921,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     tracks = fastResult.tracks,
                     isScanningLibrary = false,
                     isDiscoveringInBackground = false,
+                    scanStatusText = null,
                     enrichmentCompleted = 0,
                     enrichmentTotal = uncachedTotal
                 )
             }
             tryRestoreSavedQueue(fastResult.tracks, isFinalDiscoveryPass = true)
             syncArtistLogosForTracks(fastResult.tracks)
+
+            if (fastResult.nasWarnings.isNotEmpty()) {
+                postMessage(fastResult.nasWarnings.first())
+            } else if (nasRepos.isNotEmpty() && fastResult.tracks.none { NasMusicClient.isNasUri(it.uri) }) {
+                postMessage("Connected to NAS, but no MP3 files were found. Check your MP3 Folder Path in Settings.")
+            }
 
             if (uncachedTotal > 0) {
                 libraryRepository.enrichTracksInBackground(
