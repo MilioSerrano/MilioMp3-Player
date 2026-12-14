@@ -71,7 +71,7 @@ import com.example.data.NasConnectionTestResult
 import com.example.model.NasProtocol
 import com.example.model.NasRepositoryConfig
 import com.example.ui.components.HighlightColorWheelPicker
-import com.example.ui.components.MetalHornsIcons
+import com.example.ui.components.MetalHornsIcon
 import com.example.ui.components.NasRepositoryDialog
 import com.example.ui.components.formatColorHex
 import com.example.viewmodel.PlayerUiState
@@ -388,11 +388,11 @@ fun LibrarySettingsScreen(
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = MetalHornsIcons.Filled,
+                                    MetalHornsIcon(
+                                        filled = true,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {

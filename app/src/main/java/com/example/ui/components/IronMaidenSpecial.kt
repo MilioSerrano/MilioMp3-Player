@@ -392,12 +392,8 @@ fun IronMaidenArtistHubBanner(
                                     .minimumInteractiveComponentSize()
                                     .testTag("iron_maiden_artist_favorite_button")
                             ) {
-                                Icon(
-                                    imageVector = if (isFavorite) {
-                                        MetalHornsIcons.Filled
-                                    } else {
-                                        MetalHornsIcons.Outlined
-                                    },
+                                MetalHornsIcon(
+                                    filled = isFavorite,
                                     contentDescription = stringResource(
                                         if (isFavorite) R.string.cd_favorite_remove
                                         else R.string.cd_favorite_add
@@ -406,7 +402,8 @@ fun IronMaidenArtistHubBanner(
                                         MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
+                                    },
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }

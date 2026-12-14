@@ -111,7 +111,7 @@ import com.example.ui.components.CoverSlideshowView
 import com.example.ui.components.CoverTileGridView
 import com.example.ui.components.DisplayModeToggleRow
 import com.example.ui.components.IronMaidenArtistHubBanner
-import com.example.ui.components.MetalHornsIcons
+import com.example.ui.components.MetalHornsIcon
 import com.example.ui.components.isIronMaidenArtist
 import com.example.ui.components.resolveArtistLogoPath
 import com.example.viewmodel.ArtistAlbumSection
@@ -619,19 +619,15 @@ fun LibraryScreen(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = if (uiState.showFavoritesOnly) {
-                                    MetalHornsIcons.Filled
-                                } else {
-                                    MetalHornsIcons.Outlined
-                                },
+                            MetalHornsIcon(
+                                filled = uiState.showFavoritesOnly,
                                 contentDescription = stringResource(R.string.cd_filter_favorites),
                                 tint = if (uiState.showFavoritesOnly) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -835,12 +831,8 @@ fun LibraryScreen(
                                 .minimumInteractiveComponentSize()
                                 .testTag("artist_banner_favorite_button")
                         ) {
-                            Icon(
-                                imageVector = if (isArtistFav) {
-                                    MetalHornsIcons.Filled
-                                } else {
-                                    MetalHornsIcons.Outlined
-                                },
+                            MetalHornsIcon(
+                                filled = isArtistFav,
                                 contentDescription = stringResource(
                                     if (isArtistFav) R.string.cd_favorite_remove
                                     else R.string.cd_favorite_add
@@ -849,7 +841,8 @@ fun LibraryScreen(
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                                },
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
@@ -1205,12 +1198,8 @@ fun LibraryScreen(
                                                         .minimumInteractiveComponentSize()
                                                         .testTag("selected_album_favorite_button")
                                                 ) {
-                                                    Icon(
-                                                        imageVector = if (isAlbumFav) {
-                                                            MetalHornsIcons.Filled
-                                                        } else {
-                                                            MetalHornsIcons.Outlined
-                                                        },
+                                                    MetalHornsIcon(
+                                                        filled = isAlbumFav,
                                                         contentDescription = stringResource(
                                                             if (isAlbumFav) R.string.cd_favorite_remove
                                                             else R.string.cd_favorite_add
@@ -1219,7 +1208,8 @@ fun LibraryScreen(
                                                             MaterialTheme.colorScheme.primary
                                                         } else {
                                                             MaterialTheme.colorScheme.onSurfaceVariant
-                                                        }
+                                                        },
+                                                        modifier = Modifier.size(24.dp)
                                                     )
                                                 }
                                             }
@@ -1689,11 +1679,11 @@ private fun LibraryEmptyFilterCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (onClearFilter != null) {
-                Icon(
-                    imageVector = MetalHornsIcons.Outlined,
+                MetalHornsIcon(
+                    filled = false,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                    modifier = Modifier.size(44.dp)
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                    modifier = Modifier.size(54.dp)
                 )
             }
             Text(
@@ -1825,12 +1815,8 @@ private fun TrackListCard(
                     .minimumInteractiveComponentSize()
                     .testTag("track_favorite_${track.streamToken}")
             ) {
-                Icon(
-                    imageVector = if (isFavorite) {
-                        MetalHornsIcons.Filled
-                    } else {
-                        MetalHornsIcons.Outlined
-                    },
+                MetalHornsIcon(
+                    filled = isFavorite,
                     contentDescription = stringResource(
                         if (isFavorite) R.string.cd_favorite_remove
                         else R.string.cd_favorite_add
@@ -1840,7 +1826,7 @@ private fun TrackListCard(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
@@ -1872,9 +1858,10 @@ private fun TrackListCard(
                     DropdownMenuItem(
                         text = { Text(if (isFavorite) "Remove from Favourites" else "Add to Favourites") },
                         leadingIcon = {
-                            Icon(
-                                imageVector = if (isFavorite) MetalHornsIcons.Filled else MetalHornsIcons.Outlined,
-                                contentDescription = null
+                            MetalHornsIcon(
+                                filled = isFavorite,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp)
                             )
                         },
                         onClick = {
@@ -2084,12 +2071,8 @@ private fun GroupedCollectionList(
                             .minimumInteractiveComponentSize()
                             .testTag("favorite_group_${name.hashCode()}")
                     ) {
-                        Icon(
-                            imageVector = if (isFavorite) {
-                                MetalHornsIcons.Filled
-                            } else {
-                                MetalHornsIcons.Outlined
-                            },
+                        MetalHornsIcon(
+                            filled = isFavorite,
                             contentDescription = stringResource(
                                 if (isFavorite) R.string.cd_favorite_remove
                                 else R.string.cd_favorite_add
@@ -2099,7 +2082,7 @@ private fun GroupedCollectionList(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
 
@@ -2255,12 +2238,8 @@ private fun ExpandableArtistAlbumCard(
                         .minimumInteractiveComponentSize()
                         .testTag("favorite_artist_album_${section.albumName.hashCode()}")
                 ) {
-                    Icon(
-                        imageVector = if (isFavoriteAlbum) {
-                            MetalHornsIcons.Filled
-                        } else {
-                            MetalHornsIcons.Outlined
-                        },
+                    MetalHornsIcon(
+                        filled = isFavoriteAlbum,
                         contentDescription = stringResource(
                             if (isFavoriteAlbum) R.string.cd_favorite_remove
                             else R.string.cd_favorite_add
@@ -2270,7 +2249,7 @@ private fun ExpandableArtistAlbumCard(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
 
@@ -2429,12 +2408,8 @@ private fun ArtistAlbumTrackRow(
                 .minimumInteractiveComponentSize()
                 .testTag("artist_album_track_favorite_${track.streamToken}")
         ) {
-            Icon(
-                imageVector = if (isFavorite) {
-                    MetalHornsIcons.Filled
-                } else {
-                    MetalHornsIcons.Outlined
-                },
+            MetalHornsIcon(
+                filled = isFavorite,
                 contentDescription = stringResource(
                     if (isFavorite) R.string.cd_favorite_remove
                     else R.string.cd_favorite_add
@@ -2444,7 +2419,7 @@ private fun ArtistAlbumTrackRow(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                modifier = Modifier.size(19.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
 
@@ -2477,9 +2452,10 @@ private fun ArtistAlbumTrackRow(
                 DropdownMenuItem(
                     text = { Text(if (isFavorite) "Remove from Favourites" else "Add to Favourites") },
                     leadingIcon = {
-                        Icon(
-                            imageVector = if (isFavorite) MetalHornsIcons.Filled else MetalHornsIcons.Outlined,
-                            contentDescription = null
+                        MetalHornsIcon(
+                            filled = isFavorite,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp)
                         )
                     },
                     onClick = {

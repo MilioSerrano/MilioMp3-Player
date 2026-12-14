@@ -445,12 +445,8 @@ private fun CoverTileCard(
                             modifier = Modifier.size(34.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (item.isFavorite) {
-                                        MetalHornsIcons.Filled
-                                    } else {
-                                        MetalHornsIcons.Outlined
-                                    },
+                                MetalHornsIcon(
+                                    filled = item.isFavorite,
                                     contentDescription = stringResource(
                                         if (item.isFavorite) R.string.cd_favorite_remove
                                         else R.string.cd_favorite_add
@@ -460,7 +456,7 @@ private fun CoverTileCard(
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     },
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
@@ -745,11 +741,11 @@ fun CoverSlideshowView(
                                     .size(30.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = MetalHornsIcons.Filled,
+                                    MetalHornsIcon(
+                                        filled = true,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -1013,12 +1009,8 @@ fun CoverSlideshowView(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = if (activeItem.isFavorite) {
-                                    MetalHornsIcons.Filled
-                                } else {
-                                    MetalHornsIcons.Outlined
-                                },
+                            MetalHornsIcon(
+                                filled = activeItem.isFavorite,
                                 contentDescription = stringResource(
                                     if (activeItem.isFavorite) R.string.cd_favorite_remove
                                     else R.string.cd_favorite_add
@@ -1028,7 +1020,7 @@ fun CoverSlideshowView(
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -1085,11 +1077,11 @@ private fun ShowcaseEmptyState(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (onClearFilter != null) {
-                Icon(
-                    imageVector = MetalHornsIcons.Outlined,
+                MetalHornsIcon(
+                    filled = false,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                    modifier = Modifier.size(44.dp)
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                    modifier = Modifier.size(54.dp)
                 )
             }
             Text(

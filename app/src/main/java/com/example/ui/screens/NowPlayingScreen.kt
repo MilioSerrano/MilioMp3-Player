@@ -92,7 +92,7 @@ import com.example.ui.components.BlurredArtworkBackdrop
 import com.example.ui.components.IronMaidenLoreCatalog
 import com.example.ui.components.IronMaidenNowPlayingPanel
 import com.example.ui.components.IronMaidenStageBackdropOverlay
-import com.example.ui.components.MetalHornsIcons
+import com.example.ui.components.MetalHornsIcon
 import com.example.ui.components.hasArtistWordmark
 import com.example.ui.components.isIronMaidenArtist
 import com.example.ui.components.resolveArtistLogoPath
@@ -354,12 +354,8 @@ fun NowPlayingScreen(
                                 .minimumInteractiveComponentSize()
                                 .testTag("now_playing_favorite_track_button")
                         ) {
-                            Icon(
-                                imageVector = if (isFavTrack) {
-                                    MetalHornsIcons.Filled
-                                } else {
-                                    MetalHornsIcons.Outlined
-                                },
+                            MetalHornsIcon(
+                                filled = isFavTrack,
                                 contentDescription = stringResource(
                                     if (isFavTrack) R.string.cd_favorite_remove
                                     else R.string.cd_favorite_add
@@ -369,7 +365,7 @@ fun NowPlayingScreen(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                     }
@@ -438,12 +434,8 @@ fun NowPlayingScreen(
                                     .minimumInteractiveComponentSize()
                                     .testTag("now_playing_favorite_artist_button")
                             ) {
-                                Icon(
-                                    imageVector = if (isFavArtist) {
-                                        MetalHornsIcons.Filled
-                                    } else {
-                                        MetalHornsIcons.Outlined
-                                    },
+                                MetalHornsIcon(
+                                    filled = isFavArtist,
                                     contentDescription = stringResource(
                                         if (isFavArtist) R.string.cd_favorite_remove
                                         else R.string.cd_favorite_add
@@ -453,7 +445,7 @@ fun NowPlayingScreen(
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
@@ -518,12 +510,8 @@ fun NowPlayingScreen(
                                     .minimumInteractiveComponentSize()
                                     .testTag("now_playing_favorite_album_button")
                             ) {
-                                Icon(
-                                    imageVector = if (isFavAlbum) {
-                                        MetalHornsIcons.Filled
-                                    } else {
-                                        MetalHornsIcons.Outlined
-                                    },
+                                MetalHornsIcon(
+                                    filled = isFavAlbum,
                                     contentDescription = stringResource(
                                         if (isFavAlbum) R.string.cd_favorite_remove
                                         else R.string.cd_favorite_add
@@ -533,7 +521,7 @@ fun NowPlayingScreen(
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(21.dp)
                                 )
                             }
                         }
