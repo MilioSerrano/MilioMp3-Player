@@ -701,10 +701,12 @@ fun LibraryScreen(
             if (showArtistBanner && isIronMaidenArtist(selectedArtist)) {
                 val maidenTracks = uiState.tracks.filter { isIronMaidenArtist(it.artist) }
                 val maidenAlbumCount = maidenTracks.map { it.album }.distinct().size
+                val maidenLogo = resolveArtistLogoPath(selectedArtist, uiState.artistLogoPaths)
                 Spacer(modifier = Modifier.height(6.dp))
                 IronMaidenArtistHubBanner(
                     trackCount = maidenTracks.size,
                     albumCount = maidenAlbumCount,
+                    logoPath = maidenLogo,
                     onPlayChronological = onPlayIronMaidenChronological,
                     onPlayEncoreSetlist = onPlayIronMaidenEncoreSetlist
                 )
@@ -824,7 +826,6 @@ fun LibraryScreen(
                                     isCurrent = hasCurrent,
                                     isPlaying = hasCurrent && uiState.transportState == TransportState.PLAYING,
                                     isArtistFallback = true,
-                                    isIronMaiden = isIronMaidenArtist(name),
                                     artistLogoPath = resolveArtistLogoPath(name, uiState.artistLogoPaths),
                                     canDrillDown = true,
                                     onOpenOrPlay = { onSelectArtist(name) },

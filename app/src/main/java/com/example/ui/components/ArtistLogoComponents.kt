@@ -33,11 +33,11 @@ fun hasArtistWordmark(
     artistName: String?,
     artistLogoPaths: Map<String, String>
 ): Boolean {
-    return resolveArtistLogoPath(artistName, artistLogoPaths) != null || isIronMaidenArtist(artistName)
+    return resolveArtistLogoPath(artistName, artistLogoPaths) != null
 }
 
 /**
- * Displays an artist's cached/custom PNG logo (or the bundled Iron Maiden logo) when available,
+ * Displays an artist's cached/folder PNG logo when available,
  * gracefully falling back to clean styled text otherwise.
  */
 @Composable
@@ -53,37 +53,28 @@ fun ArtistWordmarkOrTitle(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    when {
-        !logoPath.isNullOrBlank() -> {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(File(logoPath))
-                    .crossfade(true)
-                    .build(),
-                contentDescription = artistName,
-                contentScale = ContentScale.Fit,
-                alignment = alignment,
-                modifier = modifier
-                    .height(logoHeight)
-                    .widthIn(max = maxLogoWidth)
-            )
-        }
-        isIronMaidenArtist(artistName) -> {
-            IronMaidenLogoWordmark(
-                height = logoHeight,
-                modifier = modifier.widthIn(max = maxLogoWidth)
-            )
-        }
-        else -> {
-            Text(
-                text = artistName,
-                style = textStyle,
-                color = textColor,
-                textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = modifier
-            )
-        }
+    if (!logoPath.isNullOrBlank()) {
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(File(logoPath))
+                .crossfade(true)
+                .build(),
+            contentDescription = artistName,
+            contentScale = ContentScale.Fit,
+            alignment = alignment,
+            modifier = modifier
+                .height(logoHeight)
+                .widthIn(max = maxLogoWidth)
+        )
+    } else {
+        Text(
+            text = artistName,
+            style = textStyle,
+            color = textColor,
+            textAlign = textAlign,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier
+        )
     }
 }

@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import com.example.ui.components.isIronMaidenArtist
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -115,7 +114,6 @@ class ArtistLogoRepository(private val context: Context) {
         for ((rawKey, uri) in artistLogoUris) {
             val key = normalizeArtistLogoKey(rawKey)
             if (key in ignoredArtists) continue
-            if (isIronMaidenArtist(key)) continue
             if (!overwriteExisting && findLatestLogoFileForKey(key) != null) continue
 
             val bytes = runCatching {
@@ -148,7 +146,6 @@ class ArtistLogoRepository(private val context: Context) {
         for (raw in artistNames) {
             val key = normalizeArtistLogoKey(raw)
             if (key in ignoredArtists) continue
-            if (isIronMaidenArtist(raw)) continue
             if (findLatestLogoFileForKey(key) != null) continue
             if (hasFreshMissMarker(key)) continue
             uniqueByKey.putIfAbsent(key, raw.trim())

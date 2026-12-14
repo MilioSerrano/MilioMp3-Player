@@ -94,7 +94,6 @@ data class CoverShowcaseItem(
     val isCurrent: Boolean,
     val isPlaying: Boolean,
     val isArtistFallback: Boolean = false,
-    val isIronMaiden: Boolean = false,
     val artistLogoPath: String? = null,
     val canDrillDown: Boolean = false,
     val onOpenOrPlay: () -> Unit,
@@ -453,7 +452,7 @@ private fun CoverTileCard(
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 9.dp)
             ) {
-                if (item.isArtistFallback && (!item.artistLogoPath.isNullOrBlank() || item.isIronMaiden)) {
+                if (item.isArtistFallback && !item.artistLogoPath.isNullOrBlank()) {
                     ArtistWordmarkOrTitle(
                         artistName = item.title,
                         logoPath = item.artistLogoPath,
@@ -791,7 +790,7 @@ fun CoverSlideshowView(
                     .padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (activeItem.isArtistFallback && (!activeItem.artistLogoPath.isNullOrBlank() || activeItem.isIronMaiden)) {
+                if (activeItem.isArtistFallback && !activeItem.artistLogoPath.isNullOrBlank()) {
                     ArtistWordmarkOrTitle(
                         artistName = activeItem.title,
                         logoPath = activeItem.artistLogoPath,

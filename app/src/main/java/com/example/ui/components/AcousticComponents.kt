@@ -249,7 +249,7 @@ fun MiniPlayerBar(
                                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                     )
                             )
-                            if (!artistLogoPath.isNullOrBlank() || isIronMaidenArtist(track.artist)) {
+                            if (!artistLogoPath.isNullOrBlank()) {
                                 ArtistWordmarkOrTitle(
                                     artistName = track.artist,
                                     logoPath = artistLogoPath,

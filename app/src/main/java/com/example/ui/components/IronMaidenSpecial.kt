@@ -16,7 +16,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -194,19 +193,6 @@ object IronMaidenLoreCatalog {
     }
 }
 
-@Composable
-fun IronMaidenLogoWordmark(
-    height: Dp,
-    modifier: Modifier = Modifier
-) {
-    Image(
-        painter = painterResource(id = R.drawable.iron_maiden_logo),
-        contentDescription = stringResource(R.string.cd_iron_maiden_logo),
-        contentScale = ContentScale.Fit,
-        modifier = modifier.height(height)
-    )
-}
-
 /**
  * Animated crimson arena spotlights & electric pulse layered over the Now Playing backdrop
  * whenever an Iron Maiden track is active.
@@ -328,6 +314,7 @@ fun IronMaidenStageBackdropOverlay(
 fun IronMaidenArtistHubBanner(
     trackCount: Int,
     albumCount: Int,
+    logoPath: String? = null,
     onPlayChronological: () -> Unit,
     onPlayEncoreSetlist: () -> Unit,
     modifier: Modifier = Modifier
@@ -381,7 +368,14 @@ fun IronMaidenArtistHubBanner(
                             .testTag("iron_maiden_hub_logo_button"),
                         contentAlignment = Alignment.CenterStart
                     ) {
-                        IronMaidenLogoWordmark(height = 34.dp)
+                        ArtistWordmarkOrTitle(
+                            artistName = "Iron Maiden",
+                            logoPath = logoPath,
+                            logoHeight = 44.dp,
+                            maxLogoWidth = 260.dp,
+                            textStyle = MaterialTheme.typography.headlineSmall,
+                            textColor = MaterialTheme.colorScheme.onSurface
+                        )
                     }
 
                     Surface(
