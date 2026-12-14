@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">MilioP3 Player</string>
+    <string name="action_connect_folder">Connect Folder</string>
+    <string name="action_import_files">Import MP3s</string>
+    <string name="action_connect_nas">Connect Synology NAS</string>
+    <string name="notification_channel_name">MilioP3 Player Playback</string>
+    <string name="notification_channel_desc">Playback controls for your local MP3 music library</string>
+    <string name="cd_album_art">Album artwork</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_previous">Previous track</string>
+    <string name="cd_next">Next track</string>
+    <string name="cd_stop">Stop playback</string>
+    <string name="cd_mute">Toggle mute</string>
+    <string name="cd_shuffle">Toggle shuffle</string>
+    <string name="cd_repeat">Toggle repeat</string>
+    <string name="cd_queue">Open play queue</string>
+    <string name="cd_settings">Library settings</string>
+    <string name="cd_add_to_queue">Add to queue</string>
+    <string name="cd_remove_from_queue">Remove from queue</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_search">Search library</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_more_options">Track options</string>
+    <string name="cd_sort">Sort library</string>
+    <string name="cd_view_list">List view</string>
+    <string name="cd_view_tiles">Cover tiles view</string>
+    <string name="cd_view_slideshow">Cover slideshow view</string>
+    <string name="cd_previous_slide">Previous cover</string>
+    <string name="cd_next_slide">Next cover</string>
+    <string name="cd_iron_maiden_logo">Iron Maiden</string>
+    <string name="cd_up_the_irons">Up The Irons stage pulse</string>
+</resources>

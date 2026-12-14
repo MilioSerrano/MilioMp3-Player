@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Allows user-configured LAN / DDNS Synology NAS endpoints over HTTP as well as HTTPS,
+         while preserving strict system TLS certificate verification for all HTTPS traffic. -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
