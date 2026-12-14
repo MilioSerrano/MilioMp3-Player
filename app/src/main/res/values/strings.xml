@@ -29,4 +29,7 @@
     <string name="cd_previous_slide">Previous cover</string>
     <string name="cd_next_slide">Next cover</string>
     <string name="cd_up_the_irons">Up The Irons stage pulse</string>
+    <string name="cd_favorite_add">Add to favourites</string>
+    <string name="cd_favorite_remove">Remove from favourites</string>
+    <string name="cd_filter_favorites">Filter favourites only</string>
 </resources>

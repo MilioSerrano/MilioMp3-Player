@@ -92,6 +92,7 @@ import com.example.ui.components.BlurredArtworkBackdrop
 import com.example.ui.components.IronMaidenLoreCatalog
 import com.example.ui.components.IronMaidenNowPlayingPanel
 import com.example.ui.components.IronMaidenStageBackdropOverlay
+import com.example.ui.components.MetalHornsIcons
 import com.example.ui.components.hasArtistWordmark
 import com.example.ui.components.isIronMaidenArtist
 import com.example.ui.components.resolveArtistLogoPath
@@ -117,6 +118,9 @@ fun NowPlayingScreen(
     onClearQueue: () -> Unit,
     onExploreArtist: (String) -> Unit,
     onExploreAlbum: (String) -> Unit,
+    onToggleFavoriteTrack: (String) -> Unit,
+    onToggleFavoriteArtist: (String) -> Unit,
+    onToggleFavoriteAlbum: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onCollapse)
@@ -325,67 +329,131 @@ fun NowPlayingScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Track Title
-                    Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            lineHeight = MaterialTheme.typography.titleLarge.fontSize * 1.4f
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    // Track Title + Track Favourite Toggle
+                    val isFavTrack = uiState.isFavoriteTrack(track.id)
+                    val isFavArtist = uiState.isFavoriteArtist(track.artist)
+                    val isFavAlbum = uiState.isFavoriteAlbum(track.album)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = track.title,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                lineHeight = MaterialTheme.typography.titleLarge.fontSize * 1.35f
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { onToggleFavoriteTrack(track.id) },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("now_playing_favorite_track_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isFavTrack) {
+                                    MetalHornsIcons.Filled
+                                } else {
+                                    MetalHornsIcons.Outlined
+                                },
+                                contentDescription = stringResource(
+                                    if (isFavTrack) R.string.cd_favorite_remove
+                                    else R.string.cd_favorite_add
+                                ),
+                                tint = if (isFavTrack) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
 
-                    // Compact Clickable Artist & Album Links
+                    // Compact Clickable Artist & Album Links with Favourite Toggles
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onExploreArtist(track.artist) }
-                                .padding(vertical = 4.dp, horizontal = 2.dp)
-                                .testTag("now_playing_artist_link"),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            if (hasArtistLogo) {
-                                ArtistWordmarkOrTitle(
-                                    artistName = track.artist,
-                                    logoPath = artistLogoPath,
-                                    logoHeight = 22.dp,
-                                    maxLogoWidth = 210.dp
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onExploreArtist(track.artist) }
+                                    .padding(vertical = 4.dp, horizontal = 2.dp)
+                                    .testTag("now_playing_artist_link"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (hasArtistLogo) {
+                                    ArtistWordmarkOrTitle(
+                                        artistName = track.artist,
+                                        logoPath = artistLogoPath,
+                                        logoHeight = 22.dp,
+                                        maxLogoWidth = 195.dp
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = "Explore artist ${track.artist}",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Filled.Person,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = track.artist,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = "Explore artist ${track.artist}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { onToggleFavoriteArtist(track.artist) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("now_playing_favorite_artist_button")
+                            ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = "Explore artist ${track.artist}",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Filled.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = track.artist,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = "Explore artist ${track.artist}",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(14.dp)
+                                    imageVector = if (isFavArtist) {
+                                        MetalHornsIcons.Filled
+                                    } else {
+                                        MetalHornsIcons.Outlined
+                                    },
+                                    contentDescription = stringResource(
+                                        if (isFavArtist) R.string.cd_favorite_remove
+                                        else R.string.cd_favorite_add
+                                    ),
+                                    tint = if (isFavArtist) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -404,39 +472,70 @@ fun NowPlayingScreen(
                         }
 
                         Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onExploreAlbum(track.album) }
-                                .padding(vertical = 3.dp, horizontal = 2.dp)
-                                .testTag("now_playing_album_link"),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Album,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            val albumDisplay = if (track.year > 0) {
-                                "${track.album} · ${track.year}"
-                            } else {
-                                track.album
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onExploreAlbum(track.album) }
+                                    .padding(vertical = 3.dp, horizontal = 2.dp)
+                                    .testTag("now_playing_album_link"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Album,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                val albumDisplay = if (track.year > 0) {
+                                    "${track.album} · ${track.year}"
+                                } else {
+                                    track.album
+                                }
+                                Text(
+                                    text = albumDisplay,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "Explore album ${track.album}",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp)
+                                )
                             }
-                            Text(
-                                text = albumDisplay,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Explore album ${track.album}",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp)
-                            )
+                            IconButton(
+                                onClick = { onToggleFavoriteAlbum(track.album) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("now_playing_favorite_album_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isFavAlbum) {
+                                        MetalHornsIcons.Filled
+                                    } else {
+                                        MetalHornsIcons.Outlined
+                                    },
+                                    contentDescription = stringResource(
+                                        if (isFavAlbum) R.string.cd_favorite_remove
+                                        else R.string.cd_favorite_add
+                                    ),
+                                    tint = if (isFavAlbum) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
 

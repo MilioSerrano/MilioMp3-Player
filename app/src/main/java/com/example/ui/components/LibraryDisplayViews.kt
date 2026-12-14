@@ -96,6 +96,8 @@ data class CoverShowcaseItem(
     val isArtistFallback: Boolean = false,
     val artistLogoPath: String? = null,
     val canDrillDown: Boolean = false,
+    val isFavorite: Boolean = false,
+    val onToggleFavorite: (() -> Unit)? = null,
     val onOpenOrPlay: () -> Unit,
     val onPlay: () -> Unit,
     val onShuffleOrQueue: () -> Unit,
@@ -234,20 +236,19 @@ fun CoverTileGridView(
     onPlayAll: (() -> Unit)? = null,
     shuffleAllLabel: String? = null,
     onShuffleAll: (() -> Unit)? = null,
+    emptyTitle: String = "No matching items found",
+    emptySubtitle: String? = null,
+    onClearEmptyFilter: (() -> Unit)? = null,
     gridState: LazyGridState = rememberLazyGridState(),
     modifier: Modifier = Modifier
 ) {
     if (items.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "No matching items found",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        ShowcaseEmptyState(
+            title = emptyTitle,
+            subtitle = emptySubtitle,
+            onClearFilter = onClearEmptyFilter,
+            modifier = modifier
+        )
         return
     }
 
@@ -419,6 +420,53 @@ private fun CoverTileCard(
                     }
                 }
 
+                // Favourite toggle button at bottom-start with 48dp accessible touch target
+                item.onToggleFavorite?.let { toggleFav ->
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(2.dp)
+                            .minimumInteractiveComponentSize()
+                            .clickable(onClick = toggleFav)
+                            .testTag("tile_favorite_${item.key.hashCode()}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.76f),
+                            border = BorderStroke(
+                                width = 0.75.dp,
+                                color = if (item.isFavorite) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                }
+                            ),
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (item.isFavorite) {
+                                        MetalHornsIcons.Filled
+                                    } else {
+                                        MetalHornsIcons.Outlined
+                                    },
+                                    contentDescription = stringResource(
+                                        if (item.isFavorite) R.string.cd_favorite_remove
+                                        else R.string.cd_favorite_add
+                                    ),
+                                    tint = if (item.isFavorite) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Quick Play circular button with 48dp accessible touch target
                 Box(
                     modifier = Modifier
@@ -498,21 +546,20 @@ fun CoverSlideshowView(
     bottomPadding: Dp,
     shuffleAllLabel: String? = null,
     onShuffleAll: (() -> Unit)? = null,
+    emptyTitle: String = "No matching items found",
+    emptySubtitle: String? = null,
+    onClearEmptyFilter: (() -> Unit)? = null,
     initialPage: Int = 0,
     onPageChanged: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (items.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "No matching items found",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        ShowcaseEmptyState(
+            title = emptyTitle,
+            subtitle = emptySubtitle,
+            onClearFilter = onClearEmptyFilter,
+            modifier = modifier
+        )
         return
     }
 
@@ -684,6 +731,27 @@ fun CoverSlideshowView(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
+                            }
+                        }
+
+                        if (item.isFavorite) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.background.copy(alpha = 0.80f),
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(10.dp)
+                                    .size(30.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = MetalHornsIcons.Filled,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -918,6 +986,53 @@ fun CoverSlideshowView(
                         )
                     }
                 }
+
+                activeItem.onToggleFavorite?.let { toggleFav ->
+                    Surface(
+                        onClick = toggleFav,
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (activeItem.isFavorite) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f)
+                        },
+                        border = BorderStroke(
+                            width = 0.85.dp,
+                            color = if (activeItem.isFavorite) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 44.dp, minHeight = 42.dp)
+                            .minimumInteractiveComponentSize()
+                            .testTag("slideshow_favorite_button")
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (activeItem.isFavorite) {
+                                    MetalHornsIcons.Filled
+                                } else {
+                                    MetalHornsIcons.Outlined
+                                },
+                                contentDescription = stringResource(
+                                    if (activeItem.isFavorite) R.string.cd_favorite_remove
+                                    else R.string.cd_favorite_add
+                                ),
+                                tint = if (activeItem.isFavorite) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             if (onShuffleAll != null) {
@@ -946,6 +1061,59 @@ fun CoverSlideshowView(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShowcaseEmptyState(
+    title: String,
+    subtitle: String?,
+    onClearFilter: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (onClearFilter != null) {
+                Icon(
+                    imageVector = MetalHornsIcons.Outlined,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                    modifier = Modifier.size(44.dp)
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+            if (onClearFilter != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = onClearFilter,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("empty_favorites_show_all_button")
+                ) {
+                    Text("Show All")
                 }
             }
         }

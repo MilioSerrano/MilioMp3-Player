@@ -35,8 +35,11 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -68,6 +71,7 @@ import com.example.data.NasConnectionTestResult
 import com.example.model.NasProtocol
 import com.example.model.NasRepositoryConfig
 import com.example.ui.components.HighlightColorWheelPicker
+import com.example.ui.components.MetalHornsIcons
 import com.example.ui.components.NasRepositoryDialog
 import com.example.ui.components.formatColorHex
 import com.example.viewmodel.PlayerUiState
@@ -101,6 +105,9 @@ fun LibrarySettingsScreen(
     onRefreshArtistLogos: () -> Unit,
     onHighlightColorChange: (Int) -> Unit,
     onResetHighlightColor: () -> Unit,
+    onExportFavoritesBackup: () -> Unit,
+    onImportFavoritesBackup: () -> Unit,
+    onUnlinkFavoritesBackup: () -> Unit,
     onClearLibrary: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -340,6 +347,149 @@ fun LibrarySettingsScreen(
                                     onResetDefault = onResetHighlightColor,
                                     modifier = Modifier.padding(top = 4.dp)
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Favourites Persistence & Auto-Sync Backup
+                item {
+                    val hasBackupLink = !uiState.favoritesBackupFileUri.isNullOrBlank()
+                    val artistFavCount = uiState.favoriteArtistKeys.size
+                    val albumFavCount = uiState.favoriteAlbumKeys.size
+                    val trackFavCount = uiState.favoriteTrackCount
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(
+                            width = 0.75.dp,
+                            color = if (hasBackupLink) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_favorites_backup_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = MetalHornsIcons.Filled,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "FAVOURITES VAULT & BACKUP",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "$artistFavCount artists · $albumFavCount albums · $trackFavCount tracks",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = if (hasBackupLink) {
+                                    "Auto-sync active (${formatFolderDisplayName(uiState.favoritesBackupFileUri!!)}). Every change is mirrored automatically so your favourites survive app updates, reinstalls, and new phones."
+                                } else {
+                                    "Favourites are stored in a dual on-device vault with Android Auto Backup and portable track matching. Export once to enable live auto-sync to an external file that survives clean reinstalls."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            OutlinedButton(
+                                onClick = onExportFavoritesBackup,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minWidth = 1.dp, minHeight = 48.dp)
+                                    .testTag("settings_export_favorites_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.FileUpload,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (hasBackupLink) {
+                                        "Change Auto-Sync Backup File"
+                                    } else {
+                                        "Export & Enable Auto-Sync Backup"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = onImportFavoritesBackup,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minWidth = 1.dp, minHeight = 48.dp)
+                                    .testTag("settings_import_favorites_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.FileDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Restore / Merge from Backup",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+
+                            if (hasBackupLink) {
+                                TextButton(
+                                    onClick = onUnlinkFavoritesBackup,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("settings_unlink_favorites_backup_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.LinkOff,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Unlink Auto-Sync File",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
                             }
                         }
                     }

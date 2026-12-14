@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -315,6 +316,8 @@ fun IronMaidenArtistHubBanner(
     trackCount: Int,
     albumCount: Int,
     logoPath: String? = null,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
     onPlayChronological: () -> Unit,
     onPlayEncoreSetlist: () -> Unit,
     modifier: Modifier = Modifier
@@ -378,31 +381,62 @@ fun IronMaidenArtistHubBanner(
                         )
                     }
 
-                    Surface(
-                        onClick = { shoutPulseCount++ },
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("iron_maiden_up_the_irons_badge")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        onToggleFavorite?.let { toggleFav ->
+                            IconButton(
+                                onClick = toggleFav,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("iron_maiden_artist_favorite_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isFavorite) {
+                                        MetalHornsIcons.Filled
+                                    } else {
+                                        MetalHornsIcons.Outlined
+                                    },
+                                    contentDescription = stringResource(
+                                        if (isFavorite) R.string.cd_favorite_remove
+                                        else R.string.cd_favorite_add
+                                    ),
+                                    tint = if (isFavorite) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = { shoutPulseCount++ },
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("iron_maiden_up_the_irons_badge")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Bolt,
-                                contentDescription = stringResource(R.string.cd_up_the_irons),
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "UP THE IRONS",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Bolt,
+                                    contentDescription = stringResource(R.string.cd_up_the_irons),
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "UP THE IRONS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                     }
                 }

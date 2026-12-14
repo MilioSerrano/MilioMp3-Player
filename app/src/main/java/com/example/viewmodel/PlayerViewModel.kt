@@ -10,13 +10,18 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ArtistLogoRepository
+import com.example.data.FavoritesSerializer
+import com.example.data.FavoritesSnapshot
+import com.example.data.FavoritesVault
 import com.example.data.LibraryPreferences
 import com.example.data.Mp3LibraryRepository
 import com.example.data.NasConnectionTestResult
 import com.example.data.NasCredentialStore
 import com.example.data.NasMusicClient
 import com.example.data.StoredAppPreferences
+import com.example.data.buildTrackFavoriteSignature
 import com.example.data.normalizeArtistLogoKey
+import com.example.data.normalizeFavoriteKey
 import com.example.model.ArtistSortOrder
 import com.example.model.LibraryDisplayMode
 import com.example.model.LibraryFilterTab
@@ -67,6 +72,12 @@ data class PlayerUiState(
     val highlightColorArgb: Int = DEFAULT_HIGHLIGHT_COLOR_ARGB,
     val selectedArtistFilter: String? = null,
     val selectedAlbumFilter: String? = null,
+    val showFavoritesOnly: Boolean = false,
+    val favoriteArtistKeys: Set<String> = emptySet(),
+    val favoriteAlbumKeys: Set<String> = emptySet(),
+    val favoriteTrackIds: Set<String> = emptySet(),
+    val favoriteTrackSignatures: Set<String> = emptySet(),
+    val favoritesBackupFileUri: String? = null,
     // Queue & Local Playback
     val queue: List<LocalTrack> = emptyList(),
     val currentQueueIndex: Int = -1,
@@ -90,12 +101,65 @@ data class PlayerUiState(
     val hasAnyMusicSources: Boolean
         get() = connectedFolderUris.isNotEmpty() || importedFileCount > 0 || nasRepositories.isNotEmpty()
 
+    val favoriteTrackCount: Int
+        get() = maxOf(favoriteTrackIds.size, favoriteTrackSignatures.size)
+
+    fun isFavoriteArtist(artist: String): Boolean {
+        val key = normalizeFavoriteKey(artist)
+        return key.isNotEmpty() && key in favoriteArtistKeys
+    }
+
+    fun isFavoriteAlbum(album: String): Boolean {
+        val key = normalizeFavoriteKey(album)
+        return key.isNotEmpty() && key in favoriteAlbumKeys
+    }
+
+    fun isTrackFavorite(track: LocalTrack): Boolean {
+        if (track.id.isNotEmpty() && track.id in favoriteTrackIds) return true
+        if (favoriteTrackSignatures.isEmpty()) return false
+        val signature = buildTrackFavoriteSignature(track)
+        return signature.isNotEmpty() && signature in favoriteTrackSignatures
+    }
+
+    fun isFavoriteTrack(trackId: String): Boolean {
+        if (trackId.isEmpty()) return false
+        if (trackId in favoriteTrackIds) return true
+        if (favoriteTrackSignatures.isEmpty()) return false
+        val matched = tracks.firstOrNull { it.id == trackId }
+            ?: queue.firstOrNull { it.id == trackId }
+            ?: return false
+        return buildTrackFavoriteSignature(matched) in favoriteTrackSignatures
+    }
+
+    private fun matchesFavoritesScope(track: LocalTrack): Boolean {
+        if (!showFavoritesOnly) return true
+        return when {
+            selectedAlbumFilter != null -> {
+                if (isFavoriteAlbum(selectedAlbumFilter)) true else isTrackFavorite(track)
+            }
+            selectedArtistFilter != null -> {
+                if (isFavoriteArtist(selectedArtistFilter)) {
+                    true
+                } else if (artistSortOrder == ArtistSortOrder.TRACKS_AZ) {
+                    isTrackFavorite(track)
+                } else {
+                    isFavoriteAlbum(track.album) || isTrackFavorite(track)
+                }
+            }
+            filterTab == LibraryFilterTab.ARTISTS -> isFavoriteArtist(track.artist)
+            filterTab == LibraryFilterTab.ALBUMS -> isFavoriteAlbum(track.album)
+            filterTab == LibraryFilterTab.TRACKS -> isTrackFavorite(track)
+            else -> true
+        }
+    }
+
     val artistAlbumSections: List<ArtistAlbumSection>
         get() {
             val artistName = selectedArtistFilter ?: return emptyList()
             val q = searchQuery.trim().lowercase()
             val matching = tracks.filter { track ->
-                track.artist == artistName && (
+                track.artist == artistName &&
+                    matchesFavoritesScope(track) && (
                     q.isEmpty() ||
                         track.title.lowercase().contains(q) ||
                         track.album.lowercase().contains(q)
@@ -146,7 +210,7 @@ data class PlayerUiState(
                         track.album.lowercase().contains(q)
                     val matchesArtist = selectedArtistFilter == null || track.artist == selectedArtistFilter
                     val matchesAlbum = selectedAlbumFilter == null || track.album == selectedAlbumFilter
-                    matchesSearch && matchesArtist && matchesAlbum
+                    matchesSearch && matchesArtist && matchesAlbum && matchesFavoritesScope(track)
                 }
 
             if (selectedArtistFilter != null && artistSortOrder == ArtistSortOrder.TRACKS_AZ) {
@@ -199,6 +263,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val appContext = application.applicationContext
     private val preferences = LibraryPreferences(appContext)
+    private val favoritesVault = FavoritesVault(appContext)
     private val nasCredentialStore = NasCredentialStore(appContext)
     private val nasMusicClient = NasMusicClient(nasCredentialStore)
     private val libraryRepository = Mp3LibraryRepository(appContext, nasMusicClient)
@@ -265,6 +330,39 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     initialPrefsHydrated = true
                     pendingSavedQueueIds = stored.savedQueueTrackIds
                     pendingSavedQueueIndex = stored.savedQueueIndex
+
+                    val dataStoreSnapshot = FavoritesSnapshot(
+                        artistKeys = stored.favoriteArtistKeys,
+                        albumKeys = stored.favoriteAlbumKeys,
+                        trackIds = stored.favoriteTrackIds,
+                        trackSignatures = stored.favoriteTrackSignatures
+                    )
+                    val internalVaultSnapshot = favoritesVault.readInternalVault()
+                    val mergedFavorites = if (internalVaultSnapshot != null) {
+                        FavoritesSerializer.merge(dataStoreSnapshot, internalVaultSnapshot)
+                    } else {
+                        dataStoreSnapshot
+                    }
+
+                    val dataStoreNeedsHeal = mergedFavorites.artistKeys != dataStoreSnapshot.artistKeys ||
+                        mergedFavorites.albumKeys != dataStoreSnapshot.albumKeys ||
+                        mergedFavorites.trackIds != dataStoreSnapshot.trackIds ||
+                        mergedFavorites.trackSignatures != dataStoreSnapshot.trackSignatures
+                    val vaultNeedsHeal = internalVaultSnapshot == null && !mergedFavorites.isEmpty ||
+                        (internalVaultSnapshot != null && (
+                            mergedFavorites.artistKeys != internalVaultSnapshot.artistKeys ||
+                                mergedFavorites.albumKeys != internalVaultSnapshot.albumKeys ||
+                                mergedFavorites.trackIds != internalVaultSnapshot.trackIds ||
+                                mergedFavorites.trackSignatures != internalVaultSnapshot.trackSignatures
+                            ))
+
+                    if (dataStoreNeedsHeal) {
+                        preferences.saveAllFavorites(mergedFavorites)
+                    }
+                    if (vaultNeedsHeal) {
+                        favoritesVault.writeInternalVault(mergedFavorites)
+                    }
+
                     _uiState.update { state ->
                         state.copy(
                             connectedFolderUris = stored.folderUris,
@@ -273,7 +371,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             isShuffleEnabled = stored.isShuffleEnabled,
                             repeatMode = stored.repeatMode,
                             displayMode = stored.displayMode,
-                            highlightColorArgb = stored.highlightColorArgb
+                            highlightColorArgb = stored.highlightColorArgb,
+                            favoriteArtistKeys = mergedFavorites.artistKeys,
+                            favoriteAlbumKeys = mergedFavorites.albumKeys,
+                            favoriteTrackIds = mergedFavorites.trackIds,
+                            favoriteTrackSignatures = mergedFavorites.trackSignatures,
+                            favoritesBackupFileUri = stored.favoritesBackupFileUri
                         )
                     }
                 } else {
@@ -281,7 +384,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         state.copy(
                             connectedFolderUris = stored.folderUris,
                             importedFileCount = stored.fileUris.size,
-                            nasRepositories = stored.nasRepositories
+                            nasRepositories = stored.nasRepositories,
+                            favoriteArtistKeys = stored.favoriteArtistKeys,
+                            favoriteAlbumKeys = stored.favoriteAlbumKeys,
+                            favoriteTrackIds = stored.favoriteTrackIds,
+                            favoriteTrackSignatures = stored.favoriteTrackSignatures,
+                            favoritesBackupFileUri = stored.favoritesBackupFileUri
                         )
                     }
                 }
@@ -536,6 +644,245 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 state.selectedArtistFilter != null -> state.copy(selectedArtistFilter = null)
                 else -> state
             }
+        }
+    }
+
+    fun toggleFavoritesFilter() {
+        _uiState.update { it.copy(showFavoritesOnly = !it.showFavoritesOnly) }
+    }
+
+    fun setShowFavoritesOnly(enabled: Boolean) {
+        _uiState.update { it.copy(showFavoritesOnly = enabled) }
+    }
+
+    fun toggleFavoriteArtist(artistName: String) {
+        val key = normalizeFavoriteKey(artistName)
+        if (key.isEmpty()) return
+        val state = _uiState.value
+        val updatedArtists = if (key in state.favoriteArtistKeys) {
+            state.favoriteArtistKeys - key
+        } else {
+            state.favoriteArtistKeys + key
+        }
+        val snapshot = FavoritesSnapshot(
+            artistKeys = updatedArtists,
+            albumKeys = state.favoriteAlbumKeys,
+            trackIds = state.favoriteTrackIds,
+            trackSignatures = state.favoriteTrackSignatures
+        )
+        _uiState.update { it.copy(favoriteArtistKeys = updatedArtists) }
+        persistFavoritesSnapshot(snapshot)
+    }
+
+    fun toggleFavoriteAlbum(albumName: String) {
+        val key = normalizeFavoriteKey(albumName)
+        if (key.isEmpty()) return
+        val state = _uiState.value
+        val updatedAlbums = if (key in state.favoriteAlbumKeys) {
+            state.favoriteAlbumKeys - key
+        } else {
+            state.favoriteAlbumKeys + key
+        }
+        val snapshot = FavoritesSnapshot(
+            artistKeys = state.favoriteArtistKeys,
+            albumKeys = updatedAlbums,
+            trackIds = state.favoriteTrackIds,
+            trackSignatures = state.favoriteTrackSignatures
+        )
+        _uiState.update { it.copy(favoriteAlbumKeys = updatedAlbums) }
+        persistFavoritesSnapshot(snapshot)
+    }
+
+    fun toggleFavoriteTrack(trackId: String) {
+        if (trackId.isBlank()) return
+        val state = _uiState.value
+        val matchedTrack = state.tracks.firstOrNull { it.id == trackId }
+            ?: state.queue.firstOrNull { it.id == trackId }
+        val signature = matchedTrack?.let { buildTrackFavoriteSignature(it) }
+        val currentlyFavorite = state.isFavoriteTrack(trackId)
+
+        val updatedTrackIds: Set<String>
+        val updatedSignatures: Set<String>
+        if (currentlyFavorite) {
+            val idsSharingSignature = if (!signature.isNullOrEmpty()) {
+                state.tracks
+                    .filter { buildTrackFavoriteSignature(it) == signature }
+                    .map { it.id }
+                    .toSet()
+            } else {
+                emptySet()
+            }
+            updatedTrackIds = state.favoriteTrackIds - trackId - idsSharingSignature
+            updatedSignatures = if (!signature.isNullOrEmpty()) {
+                state.favoriteTrackSignatures - signature
+            } else {
+                state.favoriteTrackSignatures
+            }
+        } else {
+            updatedTrackIds = state.favoriteTrackIds + trackId
+            updatedSignatures = if (!signature.isNullOrEmpty()) {
+                state.favoriteTrackSignatures + signature
+            } else {
+                state.favoriteTrackSignatures
+            }
+        }
+
+        val snapshot = FavoritesSnapshot(
+            artistKeys = state.favoriteArtistKeys,
+            albumKeys = state.favoriteAlbumKeys,
+            trackIds = updatedTrackIds,
+            trackSignatures = updatedSignatures
+        )
+        _uiState.update {
+            it.copy(
+                favoriteTrackIds = updatedTrackIds,
+                favoriteTrackSignatures = updatedSignatures
+            )
+        }
+        persistFavoritesSnapshot(snapshot)
+    }
+
+    fun exportAndLinkFavoritesBackup(uri: Uri) {
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        runCatching {
+            appContext.contentResolver.takePersistableUriPermission(uri, flags)
+        }
+        viewModelScope.launch {
+            val snapshot = currentFavoritesSnapshot()
+            val written = favoritesVault.writeToExternalUri(uri, snapshot)
+            if (written) {
+                favoritesVault.writeInternalVault(snapshot)
+                val uriStr = uri.toString()
+                preferences.saveFavoritesBackupFileUri(uriStr)
+                _uiState.update { it.copy(favoritesBackupFileUri = uriStr) }
+                postMessage("Favourites backed up & auto-sync enabled")
+            } else {
+                postMessage("Could not write favourites backup file")
+            }
+        }
+    }
+
+    fun importFavoritesBackup(uri: Uri) {
+        val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        var hasWriteAccess = runCatching {
+            appContext.contentResolver.takePersistableUriPermission(uri, rwFlags)
+            true
+        }.getOrDefault(false)
+        if (!hasWriteAccess) {
+            runCatching {
+                appContext.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+        viewModelScope.launch {
+            val incoming = favoritesVault.readFromExternalUri(uri)
+            if (incoming == null) {
+                postMessage("Invalid favourites backup file")
+                return@launch
+            }
+            val merged = FavoritesSerializer.merge(currentFavoritesSnapshot(), incoming)
+            _uiState.update {
+                it.copy(
+                    favoriteArtistKeys = merged.artistKeys,
+                    favoriteAlbumKeys = merged.albumKeys,
+                    favoriteTrackIds = merged.trackIds,
+                    favoriteTrackSignatures = merged.trackSignatures
+                )
+            }
+            preferences.saveAllFavorites(merged)
+            favoritesVault.writeInternalVault(merged)
+
+            // If we have write access to the imported file, mirror merged favourites back and link auto-sync
+            val syncedBack = if (hasWriteAccess) {
+                favoritesVault.writeToExternalUri(uri, merged)
+            } else {
+                false
+            }
+            if (syncedBack) {
+                val uriStr = uri.toString()
+                preferences.saveFavoritesBackupFileUri(uriStr)
+                _uiState.update { it.copy(favoritesBackupFileUri = uriStr) }
+            }
+
+            backfillFavoriteTrackSignatures(_uiState.value.tracks)
+
+            val trackCount = maxOf(merged.trackIds.size, merged.trackSignatures.size)
+            val syncNote = if (syncedBack) " · auto-sync linked" else ""
+            postMessage(
+                "Favourites restored: ${merged.artistKeys.size} artists, ${merged.albumKeys.size} albums, $trackCount tracks$syncNote"
+            )
+        }
+    }
+
+    fun unlinkFavoritesBackup() {
+        viewModelScope.launch {
+            preferences.saveFavoritesBackupFileUri(null)
+            _uiState.update { it.copy(favoritesBackupFileUri = null) }
+            postMessage("Auto-sync backup unlinked (your backup file was kept)")
+        }
+    }
+
+    private fun currentFavoritesSnapshot(): FavoritesSnapshot {
+        val state = _uiState.value
+        return FavoritesSnapshot(
+            artistKeys = state.favoriteArtistKeys,
+            albumKeys = state.favoriteAlbumKeys,
+            trackIds = state.favoriteTrackIds,
+            trackSignatures = state.favoriteTrackSignatures
+        )
+    }
+
+    private fun persistFavoritesSnapshot(snapshot: FavoritesSnapshot) {
+        viewModelScope.launch {
+            preferences.saveAllFavorites(snapshot)
+            favoritesVault.writeInternalVault(snapshot)
+            val backupUriStr = _uiState.value.favoritesBackupFileUri
+            if (!backupUriStr.isNullOrBlank()) {
+                runCatching {
+                    favoritesVault.writeToExternalUri(Uri.parse(backupUriStr), snapshot)
+                }
+            }
+        }
+    }
+
+    private fun backfillFavoriteTrackSignatures(tracks: List<LocalTrack>) {
+        if (tracks.isEmpty()) return
+        val state = _uiState.value
+        if (state.favoriteTrackIds.isEmpty() && state.favoriteTrackSignatures.isEmpty()) return
+
+        var updatedIds = state.favoriteTrackIds
+        var updatedSignatures = state.favoriteTrackSignatures
+        var changed = false
+
+        for (track in tracks) {
+            val sig = buildTrackFavoriteSignature(track)
+            val idMatched = track.id in updatedIds
+            val sigMatched = sig.isNotEmpty() && sig in updatedSignatures
+            if (idMatched && sig.isNotEmpty() && !sigMatched) {
+                updatedSignatures = updatedSignatures + sig
+                changed = true
+            } else if (sigMatched && !idMatched) {
+                updatedIds = updatedIds + track.id
+                changed = true
+            }
+        }
+
+        if (changed) {
+            val snapshot = FavoritesSnapshot(
+                artistKeys = state.favoriteArtistKeys,
+                albumKeys = state.favoriteAlbumKeys,
+                trackIds = updatedIds,
+                trackSignatures = updatedSignatures
+            )
+            _uiState.update {
+                it.copy(
+                    favoriteTrackIds = updatedIds,
+                    favoriteTrackSignatures = updatedSignatures
+                )
+            }
+            persistFavoritesSnapshot(snapshot)
         }
     }
 
@@ -928,6 +1275,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
             tryRestoreSavedQueue(fastResult.tracks, isFinalDiscoveryPass = true)
             syncArtistLogosForTracks(fastResult.tracks)
+            backfillFavoriteTrackSignatures(fastResult.tracks)
 
             if (fastResult.nasWarnings.isNotEmpty()) {
                 postMessage(fastResult.nasWarnings.first())
@@ -964,6 +1312,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 _uiState.update { it.copy(enrichmentCompleted = 0, enrichmentTotal = 0) }
                 syncArtistLogosForTracks(_uiState.value.tracks)
+                backfillFavoriteTrackSignatures(_uiState.value.tracks)
             }
         }
     }

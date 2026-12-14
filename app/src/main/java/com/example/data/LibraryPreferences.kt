@@ -29,7 +29,12 @@ data class StoredAppPreferences(
     val isShuffleEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.LIST,
-    val highlightColorArgb: Int = DEFAULT_HIGHLIGHT_COLOR_ARGB
+    val highlightColorArgb: Int = DEFAULT_HIGHLIGHT_COLOR_ARGB,
+    val favoriteArtistKeys: Set<String> = emptySet(),
+    val favoriteAlbumKeys: Set<String> = emptySet(),
+    val favoriteTrackIds: Set<String> = emptySet(),
+    val favoriteTrackSignatures: Set<String> = emptySet(),
+    val favoritesBackupFileUri: String? = null
 )
 
 class LibraryPreferences(private val context: Context) {
@@ -44,6 +49,11 @@ class LibraryPreferences(private val context: Context) {
         val QUEUE_REPEAT_MODE = stringPreferencesKey("queue_repeat_mode")
         val LIBRARY_DISPLAY_MODE = stringPreferencesKey("library_display_mode")
         val HIGHLIGHT_COLOR_ARGB = intPreferencesKey("highlight_color_argb")
+        val FAVORITE_ARTIST_KEYS = stringSetPreferencesKey("favorite_artist_keys")
+        val FAVORITE_ALBUM_KEYS = stringSetPreferencesKey("favorite_album_keys")
+        val FAVORITE_TRACK_IDS = stringSetPreferencesKey("favorite_track_ids")
+        val FAVORITE_TRACK_SIGNATURES = stringSetPreferencesKey("favorite_track_signatures")
+        val FAVORITES_BACKUP_FILE_URI = stringPreferencesKey("favorites_backup_file_uri")
     }
 
     val preferencesFlow: Flow<StoredAppPreferences> = context.sonocastDataStore.data.map { prefs: Preferences ->
@@ -70,7 +80,12 @@ class LibraryPreferences(private val context: Context) {
             isShuffleEnabled = prefs[Keys.QUEUE_SHUFFLE_ENABLED] ?: false,
             repeatMode = parsedRepeat,
             displayMode = parsedDisplayMode,
-            highlightColorArgb = prefs[Keys.HIGHLIGHT_COLOR_ARGB] ?: DEFAULT_HIGHLIGHT_COLOR_ARGB
+            highlightColorArgb = prefs[Keys.HIGHLIGHT_COLOR_ARGB] ?: DEFAULT_HIGHLIGHT_COLOR_ARGB,
+            favoriteArtistKeys = prefs[Keys.FAVORITE_ARTIST_KEYS] ?: emptySet(),
+            favoriteAlbumKeys = prefs[Keys.FAVORITE_ALBUM_KEYS] ?: emptySet(),
+            favoriteTrackIds = prefs[Keys.FAVORITE_TRACK_IDS] ?: emptySet(),
+            favoriteTrackSignatures = prefs[Keys.FAVORITE_TRACK_SIGNATURES] ?: emptySet(),
+            favoritesBackupFileUri = prefs[Keys.FAVORITES_BACKUP_FILE_URI]?.takeIf { it.isNotBlank() }
         )
     }
 
@@ -145,6 +160,25 @@ class LibraryPreferences(private val context: Context) {
     suspend fun saveHighlightColorArgb(argb: Int) {
         context.sonocastDataStore.edit { prefs ->
             prefs[Keys.HIGHLIGHT_COLOR_ARGB] = argb
+        }
+    }
+
+    suspend fun saveAllFavorites(snapshot: FavoritesSnapshot) {
+        context.sonocastDataStore.edit { prefs ->
+            prefs[Keys.FAVORITE_ARTIST_KEYS] = snapshot.artistKeys
+            prefs[Keys.FAVORITE_ALBUM_KEYS] = snapshot.albumKeys
+            prefs[Keys.FAVORITE_TRACK_IDS] = snapshot.trackIds
+            prefs[Keys.FAVORITE_TRACK_SIGNATURES] = snapshot.trackSignatures
+        }
+    }
+
+    suspend fun saveFavoritesBackupFileUri(uriString: String?) {
+        context.sonocastDataStore.edit { prefs ->
+            if (uriString.isNullOrBlank()) {
+                prefs.remove(Keys.FAVORITES_BACKUP_FILE_URI)
+            } else {
+                prefs[Keys.FAVORITES_BACKUP_FILE_URI] = uriString
+            }
         }
     }
 

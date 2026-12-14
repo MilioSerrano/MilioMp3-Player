@@ -1,9 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <include domain="file" path="datastore" />
+        <include domain="file" path="miliop3_favourites_vault.json" />
+        <exclude domain="file" path="album_art" />
+        <exclude domain="file" path="artist_logos" />
+        <exclude domain="file" path="artist_logo_misses" />
+        <exclude domain="file" path="sonocast_library_index_v1.tsv" />
         <exclude domain="sharedpref" path="nas_secure_credentials.xml" />
     </cloud-backup>
     <device-transfer>
+        <include domain="file" path="datastore" />
+        <include domain="file" path="miliop3_favourites_vault.json" />
+        <exclude domain="file" path="album_art" />
+        <exclude domain="file" path="artist_logos" />
+        <exclude domain="file" path="artist_logo_misses" />
+        <exclude domain="file" path="sonocast_library_index_v1.tsv" />
         <exclude domain="sharedpref" path="nas_secure_credentials.xml" />
     </device-transfer>
 </data-extraction-rules>

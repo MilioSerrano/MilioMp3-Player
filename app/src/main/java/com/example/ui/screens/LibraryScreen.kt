@@ -111,6 +111,7 @@ import com.example.ui.components.CoverSlideshowView
 import com.example.ui.components.CoverTileGridView
 import com.example.ui.components.DisplayModeToggleRow
 import com.example.ui.components.IronMaidenArtistHubBanner
+import com.example.ui.components.MetalHornsIcons
 import com.example.ui.components.isIronMaidenArtist
 import com.example.ui.components.resolveArtistLogoPath
 import com.example.viewmodel.ArtistAlbumSection
@@ -130,6 +131,10 @@ fun LibraryScreen(
     onFilterTabChange: (LibraryFilterTab) -> Unit,
     onSelectArtist: (String?) -> Unit,
     onSelectAlbum: (String?) -> Unit,
+    onToggleFavoritesFilter: () -> Unit,
+    onToggleFavoriteArtist: (String) -> Unit,
+    onToggleFavoriteAlbum: (String) -> Unit,
+    onToggleFavoriteTrack: (String) -> Unit,
     onPlayTrack: (LocalTrack, List<LocalTrack>) -> Unit,
     onAddToQueue: (LocalTrack, Boolean) -> Unit,
     onPlayIronMaidenChronological: () -> Unit,
@@ -590,6 +595,47 @@ fun LibraryScreen(
                         }
                     }
 
+                    Surface(
+                        onClick = onToggleFavoritesFilter,
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (uiState.showFavoritesOnly) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        border = BorderStroke(
+                            width = 0.75.dp,
+                            color = if (uiState.showFavoritesOnly) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("favorites_filter_chip")
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.showFavoritesOnly) {
+                                    MetalHornsIcons.Filled
+                                } else {
+                                    MetalHornsIcons.Outlined
+                                },
+                                contentDescription = stringResource(R.string.cd_filter_favorites),
+                                tint = if (uiState.showFavoritesOnly) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
                     Text(
                         text = contextCountLabel,
                         style = MaterialTheme.typography.labelSmall,
@@ -719,18 +765,21 @@ fun LibraryScreen(
                     trackCount = maidenTracks.size,
                     albumCount = maidenAlbumCount,
                     logoPath = maidenLogo,
+                    isFavorite = uiState.isFavoriteArtist(selectedArtist),
+                    onToggleFavorite = { onToggleFavoriteArtist(selectedArtist) },
                     onPlayChronological = onPlayIronMaidenChronological,
                     onPlayEncoreSetlist = onPlayIronMaidenEncoreSetlist
                 )
             } else if (showArtistBanner && selectedArtist != null) {
                 val artistLogo = resolveArtistLogoPath(selectedArtist, uiState.artistLogoPaths)
+                val isArtistFav = uiState.isFavoriteArtist(selectedArtist)
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(
                         width = 0.85.dp,
-                        color = if (artistLogo != null) {
+                        color = if (artistLogo != null || isArtistFav) {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                         } else {
                             MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
@@ -741,34 +790,66 @@ fun LibraryScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (artistLogo != null) {
-                            ArtistWordmarkOrTitle(
-                                artistName = selectedArtist,
-                                logoPath = artistLogo,
-                                logoHeight = 72.dp,
-                                maxLogoWidth = 520.dp,
-                                alignment = Alignment.Center,
-                                textAlign = TextAlign.Center,
-                                textStyle = MaterialTheme.typography.headlineMedium,
-                                textColor = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("artist_banner_logo")
-                            )
-                        } else {
-                            Text(
-                                text = selectedArtist,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("artist_banner_title")
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 44.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (artistLogo != null) {
+                                ArtistWordmarkOrTitle(
+                                    artistName = selectedArtist,
+                                    logoPath = artistLogo,
+                                    logoHeight = 72.dp,
+                                    maxLogoWidth = 440.dp,
+                                    alignment = Alignment.Center,
+                                    textAlign = TextAlign.Center,
+                                    textStyle = MaterialTheme.typography.headlineMedium,
+                                    textColor = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("artist_banner_logo")
+                                )
+                            } else {
+                                Text(
+                                    text = selectedArtist,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("artist_banner_title")
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { onToggleFavoriteArtist(selectedArtist) },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .minimumInteractiveComponentSize()
+                                .testTag("artist_banner_favorite_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isArtistFav) {
+                                    MetalHornsIcons.Filled
+                                } else {
+                                    MetalHornsIcons.Outlined
+                                },
+                                contentDescription = stringResource(
+                                    if (isArtistFav) R.string.cd_favorite_remove
+                                    else R.string.cd_favorite_add
+                                ),
+                                tint = if (isArtistFav) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                     }
@@ -783,6 +864,13 @@ fun LibraryScreen(
                     uiState.selectedAlbumFilter == null -> {
                     val artistGroups = uiState.filteredTracks.groupBy { it.artist }.toList()
                         .sortedBy { it.first.lowercase() }
+                    val emptyFavTitle = if (uiState.showFavoritesOnly) "No favourite artists yet" else "No matching artists found"
+                    val emptyFavSubtitle = if (uiState.showFavoritesOnly) {
+                        "Tap the horns on any artist to save them to your favourites."
+                    } else {
+                        null
+                    }
+                    val clearFavAction = if (uiState.showFavoritesOnly) onToggleFavoritesFilter else null
                     val playArtistGroup: (List<LocalTrack>) -> Unit = { groupTracks ->
                         val ordered = groupTracks.sortedWith(
                             compareBy<LocalTrack> { if (it.year > 0) it.year else Int.MAX_VALUE }
@@ -807,10 +895,15 @@ fun LibraryScreen(
                                 groups = artistGroups,
                                 isArtist = true,
                                 artistLogoPaths = uiState.artistLogoPaths,
+                                isFavoriteGroup = uiState::isFavoriteArtist,
+                                onToggleFavoriteGroup = onToggleFavoriteArtist,
                                 onSelectGroup = onSelectArtist,
                                 onPlayGroup = playArtistGroup,
                                 onShuffleGroup = shuffleGroup,
                                 onShuffleAll = shuffleAll,
+                                emptyTitle = emptyFavTitle,
+                                emptySubtitle = emptyFavSubtitle,
+                                onClearEmptyFilter = clearFavAction,
                                 listState = artistsListState,
                                 modifier = Modifier.weight(1f)
                             )
@@ -840,6 +933,8 @@ fun LibraryScreen(
                                     isArtistFallback = true,
                                     artistLogoPath = resolveArtistLogoPath(name, uiState.artistLogoPaths),
                                     canDrillDown = true,
+                                    isFavorite = uiState.isFavoriteArtist(name),
+                                    onToggleFavorite = { onToggleFavoriteArtist(name) },
                                     onOpenOrPlay = { onSelectArtist(name) },
                                     onPlay = { playArtistGroup(groupTracks) },
                                     onShuffleOrQueue = { shuffleGroup(groupTracks) },
@@ -852,6 +947,9 @@ fun LibraryScreen(
                                     bottomPadding = listBottomPadding,
                                     shuffleAllLabel = "Shuffle All Artists",
                                     onShuffleAll = shuffleAll,
+                                    emptyTitle = emptyFavTitle,
+                                    emptySubtitle = emptyFavSubtitle,
+                                    onClearEmptyFilter = clearFavAction,
                                     gridState = artistsGridState,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -861,6 +959,9 @@ fun LibraryScreen(
                                     bottomPadding = listBottomPadding,
                                     shuffleAllLabel = "Shuffle All Artists",
                                     onShuffleAll = shuffleAll,
+                                    emptyTitle = emptyFavTitle,
+                                    emptySubtitle = emptyFavSubtitle,
+                                    onClearEmptyFilter = clearFavAction,
                                     initialPage = artistsSlideshowPage,
                                     onPageChanged = { artistsSlideshowPage = it },
                                     modifier = Modifier.weight(1f)
@@ -885,6 +986,13 @@ fun LibraryScreen(
                             list.sortedBy { it.first.lowercase() }
                         }
                     }
+                    val emptyFavTitle = if (uiState.showFavoritesOnly) "No favourite albums yet" else "No matching albums found"
+                    val emptyFavSubtitle = if (uiState.showFavoritesOnly) {
+                        "Tap the horns on any album to save it to your favourites."
+                    } else {
+                        null
+                    }
+                    val clearFavAction = if (uiState.showFavoritesOnly) onToggleFavoritesFilter else null
                     val playAlbumGroup: (List<LocalTrack>) -> Unit = { groupTracks ->
                         val ordered = groupTracks.sortedWith(
                             compareBy<LocalTrack> { if (it.trackNumber > 0) it.trackNumber else Int.MAX_VALUE }
@@ -907,10 +1015,15 @@ fun LibraryScreen(
                                 groups = albumGroups,
                                 isArtist = false,
                                 artistLogoPaths = emptyMap(),
+                                isFavoriteGroup = uiState::isFavoriteAlbum,
+                                onToggleFavoriteGroup = onToggleFavoriteAlbum,
                                 onSelectGroup = onSelectAlbum,
                                 onPlayGroup = playAlbumGroup,
                                 onShuffleGroup = shuffleGroup,
                                 onShuffleAll = shuffleAll,
+                                emptyTitle = emptyFavTitle,
+                                emptySubtitle = emptyFavSubtitle,
+                                onClearEmptyFilter = clearFavAction,
                                 listState = albumsListState,
                                 modifier = Modifier.weight(1f)
                             )
@@ -940,6 +1053,8 @@ fun LibraryScreen(
                                     isPlaying = hasCurrent && uiState.transportState == TransportState.PLAYING,
                                     isArtistFallback = false,
                                     canDrillDown = true,
+                                    isFavorite = uiState.isFavoriteAlbum(name),
+                                    onToggleFavorite = { onToggleFavoriteAlbum(name) },
                                     onOpenOrPlay = { onSelectAlbum(name) },
                                     onPlay = { playAlbumGroup(groupTracks) },
                                     onShuffleOrQueue = { shuffleGroup(groupTracks) },
@@ -952,6 +1067,9 @@ fun LibraryScreen(
                                     bottomPadding = listBottomPadding,
                                     shuffleAllLabel = "Shuffle All Albums",
                                     onShuffleAll = shuffleAll,
+                                    emptyTitle = emptyFavTitle,
+                                    emptySubtitle = emptyFavSubtitle,
+                                    onClearEmptyFilter = clearFavAction,
                                     gridState = albumsGridState,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -961,6 +1079,9 @@ fun LibraryScreen(
                                     bottomPadding = listBottomPadding,
                                     shuffleAllLabel = "Shuffle All Albums",
                                     onShuffleAll = shuffleAll,
+                                    emptyTitle = emptyFavTitle,
+                                    emptySubtitle = emptyFavSubtitle,
+                                    onClearEmptyFilter = clearFavAction,
                                     initialPage = albumsSlideshowPage,
                                     onPageChanged = { albumsSlideshowPage = it },
                                     modifier = Modifier.weight(1f)
@@ -977,6 +1098,17 @@ fun LibraryScreen(
                         uiState.artistSortOrder != ArtistSortOrder.TRACKS_AZ
                     val albumSections = if (showArtistAlbumGroups) uiState.artistAlbumSections else emptyList()
                     val forceAlbumTrackList = uiState.selectedAlbumFilter != null
+                    val emptyFavTitle = if (uiState.showFavoritesOnly) {
+                        if (showArtistAlbumGroups) "No favourite albums or tracks here" else "No favourite tracks yet"
+                    } else {
+                        "No matching tracks found"
+                    }
+                    val emptyFavSubtitle = if (uiState.showFavoritesOnly) {
+                        "Tap the horns on any track or album to save it to your favourites."
+                    } else {
+                        null
+                    }
+                    val clearFavAction = if (uiState.showFavoritesOnly) onToggleFavoritesFilter else null
 
                     when (if (forceAlbumTrackList) LibraryDisplayMode.LIST else uiState.displayMode) {
                         LibraryDisplayMode.LIST -> {
@@ -996,6 +1128,7 @@ fun LibraryScreen(
                                 if (forceAlbumTrackList && tracks.isNotEmpty()) {
                                     item(key = "selected_album_header") {
                                         val albumName = uiState.selectedAlbumFilter.orEmpty()
+                                        val isAlbumFav = uiState.isFavoriteAlbum(albumName)
                                         val albumArtist = uiState.selectedArtistFilter
                                             ?: tracks.firstOrNull()?.artist.orEmpty()
                                         val albumYear = tracks.map { it.year }.filter { it > 0 }.minOrNull() ?: 0
@@ -1005,7 +1138,11 @@ fun LibraryScreen(
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainer,
-                                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                                            border = BorderStroke(
+                                                0.75.dp,
+                                                if (isAlbumFav) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                            ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(bottom = 2.dp)
@@ -1013,7 +1150,7 @@ fun LibraryScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(12.dp),
+                                                    .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
@@ -1060,6 +1197,29 @@ fun LibraryScreen(
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = { onToggleFavoriteAlbum(albumName) },
+                                                    modifier = Modifier
+                                                        .minimumInteractiveComponentSize()
+                                                        .testTag("selected_album_favorite_button")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (isAlbumFav) {
+                                                            MetalHornsIcons.Filled
+                                                        } else {
+                                                            MetalHornsIcons.Outlined
+                                                        },
+                                                        contentDescription = stringResource(
+                                                            if (isAlbumFav) R.string.cd_favorite_remove
+                                                            else R.string.cd_favorite_add
+                                                        ),
+                                                        tint = if (isAlbumFav) {
+                                                            MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        }
                                                     )
                                                 }
                                             }
@@ -1128,18 +1288,11 @@ fun LibraryScreen(
 
                                 if (tracks.isEmpty()) {
                                     item(key = "no_search_matches") {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 48.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = "No matching tracks found",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        LibraryEmptyFilterCard(
+                                            title = emptyFavTitle,
+                                            subtitle = emptyFavSubtitle,
+                                            onClearFilter = clearFavAction
+                                        )
                                     }
                                 } else if (showArtistAlbumGroups) {
                                     items(
@@ -1151,6 +1304,10 @@ fun LibraryScreen(
                                         ExpandableArtistAlbumCard(
                                             section = section,
                                             isExpanded = isExpanded,
+                                            isFavoriteAlbum = uiState.isFavoriteAlbum(section.albumName),
+                                            onToggleFavoriteAlbum = { onToggleFavoriteAlbum(section.albumName) },
+                                            isFavoriteTrack = uiState::isFavoriteTrack,
+                                            onToggleFavoriteTrack = onToggleFavoriteTrack,
                                             currentTrackId = uiState.currentTrack?.id,
                                             isTransportPlaying = uiState.transportState == TransportState.PLAYING,
                                             onToggleExpand = {
@@ -1184,6 +1341,8 @@ fun LibraryScreen(
                                             track = track,
                                             isCurrent = isCurrent,
                                             isPlaying = isPlayingThis,
+                                            isFavorite = uiState.isFavoriteTrack(track.id),
+                                            onToggleFavorite = { onToggleFavoriteTrack(track.id) },
                                             onPlay = { onPlayTrack(track, tracks) },
                                             onPlayNext = { onAddToQueue(track, true) },
                                             onAddToQueue = { onAddToQueue(track, false) }
@@ -1217,6 +1376,8 @@ fun LibraryScreen(
                                         isPlaying = hasCurrent && uiState.transportState == TransportState.PLAYING,
                                         isArtistFallback = false,
                                         canDrillDown = true,
+                                        isFavorite = uiState.isFavoriteAlbum(section.albumName),
+                                        onToggleFavorite = { onToggleFavoriteAlbum(section.albumName) },
                                         onOpenOrPlay = { onSelectAlbum(section.albumName) },
                                         onPlay = {
                                             section.tracks.firstOrNull()?.let { first ->
@@ -1245,6 +1406,8 @@ fun LibraryScreen(
                                         isPlaying = isCurrent && uiState.transportState == TransportState.PLAYING,
                                         isArtistFallback = false,
                                         canDrillDown = false,
+                                        isFavorite = uiState.isFavoriteTrack(track.id),
+                                        onToggleFavorite = { onToggleFavoriteTrack(track.id) },
                                         onOpenOrPlay = { onPlayTrack(track, tracks) },
                                         onPlay = { onPlayTrack(track, tracks) },
                                         onShuffleOrQueue = { onAddToQueue(track, false) },
@@ -1272,6 +1435,9 @@ fun LibraryScreen(
                                     } else {
                                         null
                                     },
+                                    emptyTitle = emptyFavTitle,
+                                    emptySubtitle = emptyFavSubtitle,
+                                    onClearEmptyFilter = clearFavAction,
                                     gridState = if (isArtistScoped) artistContentGridState else tracksGridState,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1298,6 +1464,9 @@ fun LibraryScreen(
                                         } else {
                                             null
                                         },
+                                        emptyTitle = emptyFavTitle,
+                                        emptySubtitle = emptyFavSubtitle,
+                                        onClearEmptyFilter = clearFavAction,
                                         initialPage = if (isArtistScoped) {
                                             artistContentSlideshowPage
                                         } else {
@@ -1504,10 +1673,64 @@ private fun SignalStepRow(
 }
 
 @Composable
+private fun LibraryEmptyFilterCard(
+    title: String,
+    subtitle: String?,
+    onClearFilter: (() -> Unit)?
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 48.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (onClearFilter != null) {
+                Icon(
+                    imageVector = MetalHornsIcons.Outlined,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                    modifier = Modifier.size(44.dp)
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+            if (onClearFilter != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = onClearFilter,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("empty_favorites_show_all_button")
+                ) {
+                    Text("Show All")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TrackListCard(
     track: LocalTrack,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onPlay: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit
@@ -1538,7 +1761,7 @@ private fun TrackListCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -1596,6 +1819,31 @@ private fun TrackListCard(
                 }
             }
 
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("track_favorite_${track.streamToken}")
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) {
+                        MetalHornsIcons.Filled
+                    } else {
+                        MetalHornsIcons.Outlined
+                    },
+                    contentDescription = stringResource(
+                        if (isFavorite) R.string.cd_favorite_remove
+                        else R.string.cd_favorite_add
+                    ),
+                    tint = if (isFavorite) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
             Box {
                 IconButton(
                     onClick = { menuExpanded = true },
@@ -1619,6 +1867,19 @@ private fun TrackListCard(
                         onClick = {
                             menuExpanded = false
                             onPlay()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (isFavorite) "Remove from Favourites" else "Add to Favourites") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (isFavorite) MetalHornsIcons.Filled else MetalHornsIcons.Outlined,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onToggleFavorite()
                         }
                     )
                     DropdownMenuItem(
@@ -1648,13 +1909,32 @@ private fun GroupedCollectionList(
     groups: List<Pair<String, List<LocalTrack>>>,
     isArtist: Boolean,
     artistLogoPaths: Map<String, String>,
+    isFavoriteGroup: (String) -> Boolean,
+    onToggleFavoriteGroup: (String) -> Unit,
     onSelectGroup: (String) -> Unit,
     onPlayGroup: (List<LocalTrack>) -> Unit,
     onShuffleGroup: (List<LocalTrack>) -> Unit,
     onShuffleAll: () -> Unit,
+    emptyTitle: String = "No matching items found",
+    emptySubtitle: String? = null,
+    onClearEmptyFilter: (() -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
+    if (groups.isEmpty()) {
+        Box(
+            modifier = modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            LibraryEmptyFilterCard(
+                title = emptyTitle,
+                subtitle = emptySubtitle,
+                onClearFilter = onClearEmptyFilter
+            )
+        }
+        return
+    }
+
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
@@ -1692,6 +1972,7 @@ private fun GroupedCollectionList(
             val coverArt = groupTracks.firstNotNullOfOrNull { it.albumArtPath }
             val totalMs = groupTracks.sumOf { it.durationMs }
             val isMaidenArtistRow = isArtist && isIronMaidenArtist(name)
+            val isFavorite = isFavoriteGroup(name)
             val resolvedLogoPath = if (isArtist) resolveArtistLogoPath(name, artistLogoPaths) else null
             val hasRowLogo = isArtist && (resolvedLogoPath != null || isMaidenArtistRow)
 
@@ -1702,7 +1983,7 @@ private fun GroupedCollectionList(
                     width = if (isMaidenArtistRow) 1.dp else 0.75.dp,
                     color = if (isMaidenArtistRow) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                    } else if (hasRowLogo) {
+                    } else if (hasRowLogo || isFavorite) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
                     } else {
                         MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
@@ -1717,7 +1998,7 @@ private fun GroupedCollectionList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (coverArt != null) {
@@ -1750,7 +2031,7 @@ private fun GroupedCollectionList(
                                 artistName = name,
                                 logoPath = resolvedLogoPath,
                                 logoHeight = 22.dp,
-                                maxLogoWidth = 175.dp,
+                                maxLogoWidth = 155.dp,
                                 textStyle = MaterialTheme.typography.titleMedium,
                                 textColor = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(vertical = 1.dp)
@@ -1791,7 +2072,34 @@ private fun GroupedCollectionList(
                                 MaterialTheme.colorScheme.tertiary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { onToggleFavoriteGroup(name) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("favorite_group_${name.hashCode()}")
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) {
+                                MetalHornsIcons.Filled
+                            } else {
+                                MetalHornsIcons.Outlined
+                            },
+                            contentDescription = stringResource(
+                                if (isFavorite) R.string.cd_favorite_remove
+                                else R.string.cd_favorite_add
+                            ),
+                            tint = if (isFavorite) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
@@ -1832,6 +2140,10 @@ private fun GroupedCollectionList(
 private fun ExpandableArtistAlbumCard(
     section: ArtistAlbumSection,
     isExpanded: Boolean,
+    isFavoriteAlbum: Boolean,
+    onToggleFavoriteAlbum: () -> Unit,
+    isFavoriteTrack: (String) -> Boolean,
+    onToggleFavoriteTrack: (String) -> Unit,
     currentTrackId: String?,
     isTransportPlaying: Boolean,
     onToggleExpand: () -> Unit,
@@ -1861,8 +2173,8 @@ private fun ExpandableArtistAlbumCard(
             width = 0.75.dp,
             color = if (hasCurrentTrack) {
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-            } else if (isExpanded) {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+            } else if (isExpanded || isFavoriteAlbum) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
             } else {
                 MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
             }
@@ -1938,6 +2250,31 @@ private fun ExpandableArtistAlbumCard(
                 }
 
                 IconButton(
+                    onClick = onToggleFavoriteAlbum,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("favorite_artist_album_${section.albumName.hashCode()}")
+                ) {
+                    Icon(
+                        imageVector = if (isFavoriteAlbum) {
+                            MetalHornsIcons.Filled
+                        } else {
+                            MetalHornsIcons.Outlined
+                        },
+                        contentDescription = stringResource(
+                            if (isFavoriteAlbum) R.string.cd_favorite_remove
+                            else R.string.cd_favorite_add
+                        ),
+                        tint = if (isFavoriteAlbum) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                IconButton(
                     onClick = onShuffleAlbum,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
@@ -1970,7 +2307,7 @@ private fun ExpandableArtistAlbumCard(
                     contentDescription = if (isExpanded) "Collapse album" else "Expand album",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .padding(end = 8.dp)
+                        .padding(end = 6.dp)
                         .size(20.dp)
                         .rotate(chevronRotation)
                 )
@@ -2002,6 +2339,8 @@ private fun ExpandableArtistAlbumCard(
                             displayTrackNumber = if (track.trackNumber > 0) track.trackNumber else index + 1,
                             isCurrent = isCurrent,
                             isPlaying = isPlayingThis,
+                            isFavorite = isFavoriteTrack(track.id),
+                            onToggleFavorite = { onToggleFavoriteTrack(track.id) },
                             onPlay = { onPlayTrack(track) },
                             onPlayNext = { onPlayNext(track) },
                             onAddToQueue = { onAddToQueue(track) }
@@ -2026,6 +2365,8 @@ private fun ArtistAlbumTrackRow(
     displayTrackNumber: Int,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onPlay: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit
@@ -2082,6 +2423,31 @@ private fun ArtistAlbumTrackRow(
             }
         }
 
+        IconButton(
+            onClick = onToggleFavorite,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("artist_album_track_favorite_${track.streamToken}")
+        ) {
+            Icon(
+                imageVector = if (isFavorite) {
+                    MetalHornsIcons.Filled
+                } else {
+                    MetalHornsIcons.Outlined
+                },
+                contentDescription = stringResource(
+                    if (isFavorite) R.string.cd_favorite_remove
+                    else R.string.cd_favorite_add
+                ),
+                tint = if (isFavorite) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(19.dp)
+            )
+        }
+
         Box {
             IconButton(
                 onClick = { menuExpanded = true },
@@ -2106,6 +2472,19 @@ private fun ArtistAlbumTrackRow(
                     onClick = {
                         menuExpanded = false
                         onPlay()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(if (isFavorite) "Remove from Favourites" else "Add to Favourites") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isFavorite) MetalHornsIcons.Filled else MetalHornsIcons.Outlined,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onToggleFavorite()
                     }
                 )
                 DropdownMenuItem(

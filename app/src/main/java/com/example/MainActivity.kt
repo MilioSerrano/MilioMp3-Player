@@ -45,6 +45,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.FavoritesSnapshot
 import com.example.model.TransportState
 import com.example.ui.components.MiniPlayerBar
 import com.example.ui.components.NasRepositoryDialog
@@ -95,6 +96,22 @@ private fun MilioP3PlayerApp(
     ) { uris ->
         if (uris.isNotEmpty()) {
             viewModel.onAudioFilesSelected(uris)
+        }
+    }
+
+    val exportFavoritesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportAndLinkFavoritesBackup(uri)
+        }
+    }
+
+    val importFavoritesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importFavoritesBackup(uri)
         }
     }
 
@@ -198,6 +215,10 @@ private fun MilioP3PlayerApp(
                 onFilterTabChange = viewModel::setFilterTab,
                 onSelectArtist = viewModel::selectArtistFilter,
                 onSelectAlbum = viewModel::selectAlbumFilter,
+                onToggleFavoritesFilter = viewModel::toggleFavoritesFilter,
+                onToggleFavoriteArtist = viewModel::toggleFavoriteArtist,
+                onToggleFavoriteAlbum = viewModel::toggleFavoriteAlbum,
+                onToggleFavoriteTrack = viewModel::toggleFavoriteTrack,
                 onPlayTrack = viewModel::playTrackFromList,
                 onAddToQueue = viewModel::addToQueue,
                 onPlayIronMaidenChronological = viewModel::playIronMaidenChronological,
@@ -229,6 +250,13 @@ private fun MilioP3PlayerApp(
                 onRefreshArtistLogos = viewModel::refreshArtistLogos,
                 onHighlightColorChange = viewModel::setHighlightColorArgb,
                 onResetHighlightColor = viewModel::resetHighlightColor,
+                onExportFavoritesBackup = {
+                    exportFavoritesLauncher.launch(FavoritesSnapshot.BACKUP_FILE_NAME)
+                },
+                onImportFavoritesBackup = {
+                    importFavoritesLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                },
+                onUnlinkFavoritesBackup = viewModel::unlinkFavoritesBackup,
                 onClearLibrary = viewModel::disconnectAllSources
             )
         }
@@ -255,7 +283,10 @@ private fun MilioP3PlayerApp(
                 onRemoveFromQueue = viewModel::removeFromQueue,
                 onClearQueue = viewModel::clearQueue,
                 onExploreArtist = viewModel::exploreArtist,
-                onExploreAlbum = viewModel::exploreAlbum
+                onExploreAlbum = viewModel::exploreAlbum,
+                onToggleFavoriteTrack = viewModel::toggleFavoriteTrack,
+                onToggleFavoriteArtist = viewModel::toggleFavoriteArtist,
+                onToggleFavoriteAlbum = viewModel::toggleFavoriteAlbum
             )
         }
 
