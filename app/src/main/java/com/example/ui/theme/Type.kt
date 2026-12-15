@@ -8,13 +8,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val MetalLordFontFamily = FontFamily(
-    Font(R.font.metal_lord, FontWeight.Normal),
-    Font(R.font.metal_lord, FontWeight.Medium),
-    Font(R.font.metal_lord, FontWeight.SemiBold),
-    Font(R.font.metal_lord, FontWeight.Bold)
-)
-
 val PlusJakartaFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Normal),
     Font(R.font.plus_jakarta_sans, FontWeight.Medium),
@@ -30,32 +23,32 @@ val JetBrainsMonoFontFamily = FontFamily(
 
 val SonoCastTypography = Typography(
     displaySmall = TextStyle(
-        fontFamily = MetalLordFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 38.sp,
-        lineHeight = 46.sp,
-        letterSpacing = 1.0.sp
+        fontFamily = PlusJakartaFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.5).sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = MetalLordFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 34.sp,
-        lineHeight = 42.sp,
-        letterSpacing = 0.8.sp
+        fontFamily = PlusJakartaFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.4).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = MetalLordFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = 0.8.sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = MetalLordFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontFamily = PlusJakartaFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = 0.6.sp
+        letterSpacing = (-0.25).sp
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = PlusJakartaFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.15).sp
     ),
     titleLarge = TextStyle(
         fontFamily = PlusJakartaFontFamily,

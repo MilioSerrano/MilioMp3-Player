@@ -758,61 +758,55 @@ fun NowPlayingScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Device Media Volume Deck
-                    Surface(
-                        shape = RoundedCornerShape(3.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.74f),
-                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    // Device Media Volume Controls (transparent, floating over backdrop)
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
+                            .padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
+                        IconButton(
+                            onClick = onToggleMute,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("now_playing_mute_button")
                         ) {
-                            IconButton(
-                                onClick = onToggleMute,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("now_playing_mute_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (uiState.isMuted || uiState.volumePercent == 0) {
-                                        Icons.AutoMirrored.Sharp.VolumeOff
-                                    } else {
-                                        Icons.AutoMirrored.Sharp.VolumeUp
-                                    },
-                                    contentDescription = stringResource(R.string.cd_mute),
-                                    tint = if (uiState.isMuted) MaterialTheme.colorScheme.error
-                                    else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
-                            Slider(
-                                value = uiState.volumePercent.toFloat(),
-                                onValueChange = { onVolumeChange(it.toInt()) },
-                                valueRange = 0f..100f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("now_playing_volume_slider")
-                            )
-
-                            Text(
-                                text = "${uiState.volumePercent}%",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(38.dp)
+                            Icon(
+                                imageVector = if (uiState.isMuted || uiState.volumePercent == 0) {
+                                    Icons.AutoMirrored.Sharp.VolumeOff
+                                } else {
+                                    Icons.AutoMirrored.Sharp.VolumeUp
+                                },
+                                contentDescription = stringResource(R.string.cd_mute),
+                                tint = if (uiState.isMuted || uiState.volumePercent == 0) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
                             )
                         }
+
+                        Slider(
+                            value = uiState.volumePercent.toFloat(),
+                            onValueChange = { onVolumeChange(it.toInt()) },
+                            valueRange = 0f..100f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("now_playing_volume_slider")
+                        )
+
+                        Text(
+                            text = "${uiState.volumePercent}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(38.dp)
+                        )
                     }
 
                     if (isMaidenTrack) {
