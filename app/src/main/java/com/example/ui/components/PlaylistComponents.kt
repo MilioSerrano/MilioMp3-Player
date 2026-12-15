@@ -25,20 +25,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.automirrored.sharp.PlaylistAdd
+import androidx.compose.material.icons.automirrored.sharp.QueueMusic
+import androidx.compose.material.icons.sharp.Add
+import androidx.compose.material.icons.sharp.CheckBox
+import androidx.compose.material.icons.sharp.CheckBoxOutlineBlank
+import androidx.compose.material.icons.sharp.Close
+import androidx.compose.material.icons.sharp.Delete
+import androidx.compose.material.icons.sharp.Edit
+import androidx.compose.material.icons.sharp.KeyboardArrowDown
+import androidx.compose.material.icons.sharp.KeyboardArrowUp
+import androidx.compose.material.icons.sharp.MoreVert
+import androidx.compose.material.icons.sharp.PlayArrow
+import androidx.compose.material.icons.sharp.Search
+import androidx.compose.material.icons.sharp.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -107,13 +107,13 @@ fun PlaylistsOverviewSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(3.dp),
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     modifier = Modifier.size(56.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                            imageVector = Icons.AutoMirrored.Sharp.QueueMusic,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(30.dp)
@@ -144,13 +144,13 @@ fun PlaylistsOverviewSection(
                     Spacer(modifier = Modifier.height(4.dp))
                     Button(
                         onClick = onCreatePlaylistClick,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(3.dp),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 44.dp)
                             .testTag("empty_create_playlist_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Add,
+                            imageVector = Icons.Sharp.Add,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -180,12 +180,12 @@ fun PlaylistsOverviewSection(
             var menuExpanded by remember { mutableStateOf(false) }
 
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(3.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(3.dp))
                     .clickable { onOpenPlaylist(playlist.id) }
                     .testTag("playlist_card_${playlist.id}")
             ) {
@@ -246,7 +246,7 @@ fun PlaylistsOverviewSection(
                                 .testTag("play_playlist_${playlist.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.PlayArrow,
+                                imageVector = Icons.Sharp.PlayArrow,
                                 contentDescription = stringResource(R.string.cd_play),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
@@ -262,7 +262,7 @@ fun PlaylistsOverviewSection(
                                 .testTag("playlist_menu_${playlist.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.MoreVert,
+                                imageVector = Icons.Sharp.MoreVert,
                                 contentDescription = stringResource(R.string.cd_more_options),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
@@ -275,7 +275,7 @@ fun PlaylistsOverviewSection(
                             if (resolvedTracks.isNotEmpty()) {
                                 DropdownMenuItem(
                                     text = { Text("Play") },
-                                    leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.Sharp.PlayArrow, contentDescription = null) },
                                     onClick = {
                                         menuExpanded = false
                                         onPlayPlaylist(resolvedTracks)
@@ -283,7 +283,7 @@ fun PlaylistsOverviewSection(
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Shuffle") },
-                                    leadingIcon = { Icon(Icons.Filled.Shuffle, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.Sharp.Shuffle, contentDescription = null) },
                                     onClick = {
                                         menuExpanded = false
                                         onShufflePlaylist(resolvedTracks)
@@ -292,7 +292,7 @@ fun PlaylistsOverviewSection(
                             }
                             DropdownMenuItem(
                                 text = { Text("Add Tracks") },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Sharp.PlaylistAdd, contentDescription = null) },
                                 onClick = {
                                     menuExpanded = false
                                     onAddTracksClick(playlist)
@@ -300,7 +300,7 @@ fun PlaylistsOverviewSection(
                             )
                             DropdownMenuItem(
                                 text = { Text("Edit Playlist") },
-                                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Sharp.Edit, contentDescription = null) },
                                 onClick = {
                                     menuExpanded = false
                                     onEditPlaylistClick(playlist)
@@ -310,7 +310,7 @@ fun PlaylistsOverviewSection(
                                 text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                                 leadingIcon = {
                                     Icon(
-                                        Icons.Filled.Delete,
+                                        Icons.Sharp.Delete,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.error
                                     )
@@ -362,7 +362,7 @@ fun PlaylistDetailSection(
     ) {
         item(key = "playlist_detail_header") {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(3.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
@@ -425,7 +425,7 @@ fun PlaylistDetailSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(7.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = if (tracks.isNotEmpty()) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -439,7 +439,7 @@ fun PlaylistDetailSection(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 28.dp)
-                                .clip(RoundedCornerShape(7.dp))
+                                .clip(RoundedCornerShape(3.dp))
                                 .clickable(enabled = tracks.isNotEmpty()) {
                                     tracks.firstOrNull()?.let { onPlayTrack(it, tracks) }
                                 }
@@ -453,7 +453,7 @@ fun PlaylistDetailSection(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.PlayArrow,
+                                    imageVector = Icons.Sharp.PlayArrow,
                                     contentDescription = null,
                                     modifier = Modifier.size(13.dp)
                                 )
@@ -463,7 +463,7 @@ fun PlaylistDetailSection(
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(7.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = if (tracks.isNotEmpty()) {
                                 MaterialTheme.colorScheme.onSurface
@@ -474,7 +474,7 @@ fun PlaylistDetailSection(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 28.dp)
-                                .clip(RoundedCornerShape(7.dp))
+                                .clip(RoundedCornerShape(3.dp))
                                 .clickable(enabled = tracks.isNotEmpty()) {
                                     val shuffled = tracks.shuffled()
                                     shuffled.firstOrNull()?.let { onPlayTrack(it, shuffled) }
@@ -489,7 +489,7 @@ fun PlaylistDetailSection(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Shuffle,
+                                    imageVector = Icons.Sharp.Shuffle,
                                     contentDescription = null,
                                     tint = if (tracks.isNotEmpty()) {
                                         MaterialTheme.colorScheme.primary
@@ -504,13 +504,13 @@ fun PlaylistDetailSection(
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(7.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 28.dp)
-                                .clip(RoundedCornerShape(7.dp))
+                                .clip(RoundedCornerShape(3.dp))
                                 .clickable(onClick = onAddTracksClick)
                                 .testTag("playlist_detail_add_tracks_button")
                         ) {
@@ -520,7 +520,7 @@ fun PlaylistDetailSection(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Add,
+                                    imageVector = Icons.Sharp.Add,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(13.dp)
@@ -537,7 +537,7 @@ fun PlaylistDetailSection(
                                 .testTag("playlist_detail_edit_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Edit,
+                                imageVector = Icons.Sharp.Edit,
                                 contentDescription = stringResource(R.string.cd_edit_playlist),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
@@ -551,7 +551,7 @@ fun PlaylistDetailSection(
                                 .testTag("playlist_detail_delete_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Delete,
+                                imageVector = Icons.Sharp.Delete,
                                 contentDescription = stringResource(R.string.cd_delete_playlist),
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)
@@ -587,11 +587,11 @@ fun PlaylistDetailSection(
                         if (allResolvedTracks.isEmpty()) {
                             Button(
                                 onClick = onAddTracksClick,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 modifier = Modifier.testTag("playlist_empty_add_tracks_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                    imageVector = Icons.AutoMirrored.Sharp.PlaylistAdd,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -613,7 +613,7 @@ fun PlaylistDetailSection(
                 var menuExpanded by remember { mutableStateOf(false) }
 
                 Surface(
-                    shape = RoundedCornerShape(11.dp),
+                    shape = RoundedCornerShape(3.dp),
                     color = if (isCurrent) {
                         MaterialTheme.colorScheme.surfaceContainerHigh
                     } else {
@@ -629,7 +629,7 @@ fun PlaylistDetailSection(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(RoundedCornerShape(3.dp))
                         .let { mod ->
                             val haptic = LocalHapticFeedback.current
                             mod.combinedClickable(
@@ -652,13 +652,13 @@ fun PlaylistDetailSection(
                             AlbumArtworkImage(
                                 albumArtPath = track.albumArtPath,
                                 size = 42.dp,
-                                cornerRadius = 4.dp
+                                cornerRadius = 2.dp
                             )
                             if (isCurrent) {
                                 Box(
                                     modifier = Modifier
                                         .size(42.dp)
-                                        .clip(RoundedCornerShape(4.dp))
+                                        .clip(RoundedCornerShape(2.dp))
                                         .background(Color.Black.copy(alpha = 0.55f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -713,7 +713,7 @@ fun PlaylistDetailSection(
                                     modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.KeyboardArrowUp,
+                                        imageVector = Icons.Sharp.KeyboardArrowUp,
                                         contentDescription = "Move track up",
                                         tint = if (index > 0) {
                                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -729,7 +729,7 @@ fun PlaylistDetailSection(
                                     modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.KeyboardArrowDown,
+                                        imageVector = Icons.Sharp.KeyboardArrowDown,
                                         contentDescription = "Move track down",
                                         tint = if (index < tracks.lastIndex) {
                                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -748,7 +748,7 @@ fun PlaylistDetailSection(
                                 modifier = Modifier.minimumInteractiveComponentSize()
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.MoreVert,
+                                    imageVector = Icons.Sharp.MoreVert,
                                     contentDescription = stringResource(R.string.cd_more_options),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
@@ -760,7 +760,7 @@ fun PlaylistDetailSection(
                             ) {
                                 DropdownMenuItem(
                                     text = { Text("Play Now") },
-                                    leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.Sharp.PlayArrow, contentDescription = null) },
                                     onClick = {
                                         menuExpanded = false
                                         onPlayTrack(track, tracks)
@@ -768,7 +768,7 @@ fun PlaylistDetailSection(
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Play Next") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Sharp.QueueMusic, contentDescription = null) },
                                     onClick = {
                                         menuExpanded = false
                                         onAddToQueue(track, true)
@@ -776,7 +776,7 @@ fun PlaylistDetailSection(
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Add to Queue") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Sharp.QueueMusic, contentDescription = null) },
                                     onClick = {
                                         menuExpanded = false
                                         onAddToQueue(track, false)
@@ -786,7 +786,7 @@ fun PlaylistDetailSection(
                                     text = { Text("Remove from Playlist", color = MaterialTheme.colorScheme.error) },
                                     leadingIcon = {
                                         Icon(
-                                            Icons.Filled.Close,
+                                            Icons.Sharp.Close,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.error
                                         )
@@ -811,7 +811,7 @@ fun PlaylistCoverMosaic(
     size: Dp,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(2.dp)
     Box(
         modifier = modifier
             .size(size)
@@ -822,7 +822,7 @@ fun PlaylistCoverMosaic(
         when {
             coverPaths.isEmpty() -> {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                    imageVector = Icons.AutoMirrored.Sharp.QueueMusic,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                     modifier = Modifier.size(size * 0.48f)
@@ -832,7 +832,7 @@ fun PlaylistCoverMosaic(
                 AlbumArtworkImage(
                     albumArtPath = coverPaths.first(),
                     size = size,
-                    cornerRadius = 8.dp
+                    cornerRadius = 2.dp
                 )
             }
             else -> {
@@ -917,13 +917,17 @@ fun PlaylistEditorDialog(
                     }
                 },
                 enabled = name.trim().isNotEmpty(),
+                shape = RoundedCornerShape(3.dp),
                 modifier = Modifier.testTag("save_playlist_confirm_button")
             ) {
                 Text(if (isEditing) "Save" else "Create")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(3.dp)
+            ) {
                 Text("Cancel")
             }
         }
@@ -995,7 +999,7 @@ fun AddTracksToPlaylistDialog(
                         placeholder = { Text("Search tracks…", maxLines = 1) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Filled.Search,
+                                imageVector = Icons.Sharp.Search,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1007,7 +1011,7 @@ fun AddTracksToPlaylistDialog(
                     )
                     Surface(
                         onClick = { favoritesOnly = !favoritesOnly },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = if (favoritesOnly) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -1044,7 +1048,7 @@ fun AddTracksToPlaylistDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(2.dp))
                                 .clickable(enabled = !alreadyIn) {
                                     selectedIds = if (isSelected) {
                                         selectedIds - track.id
@@ -1058,9 +1062,9 @@ fun AddTracksToPlaylistDialog(
                         ) {
                             Icon(
                                 imageVector = if (alreadyIn || isSelected) {
-                                    Icons.Filled.CheckCircle
+                                    Icons.Sharp.CheckBox
                                 } else {
-                                    Icons.Filled.RadioButtonUnchecked
+                                    Icons.Sharp.CheckBoxOutlineBlank
                                 },
                                 contentDescription = null,
                                 tint = when {
@@ -1107,13 +1111,17 @@ fun AddTracksToPlaylistDialog(
                     onDismiss()
                 },
                 enabled = selectedIds.isNotEmpty(),
+                shape = RoundedCornerShape(3.dp),
                 modifier = Modifier.testTag("confirm_add_tracks_to_playlist")
             ) {
                 Text("Add (${selectedIds.size})")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(3.dp)
+            ) {
                 Text("Cancel")
             }
         }
@@ -1152,13 +1160,13 @@ fun AddToPlaylistPickerDialog(
                         onDismiss()
                         onCreateNewWithTrack()
                     },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(3.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("picker_new_playlist_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Add,
+                        imageVector = Icons.Sharp.Add,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1181,7 +1189,7 @@ fun AddToPlaylistPickerDialog(
                                     onSelectPlaylist(playlist)
                                     onDismiss()
                                 },
-                                shape = RoundedCornerShape(9.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -1218,7 +1226,10 @@ fun AddToPlaylistPickerDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(3.dp)
+            ) {
                 Text("Close")
             }
         }
@@ -1243,13 +1254,17 @@ fun DeletePlaylistConfirmDialog(
                     onConfirmDelete()
                     onDismiss()
                 },
+                shape = RoundedCornerShape(3.dp),
                 modifier = Modifier.testTag("confirm_delete_playlist_button")
             ) {
                 Text("Delete", color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(3.dp)
+            ) {
                 Text("Cancel")
             }
         }

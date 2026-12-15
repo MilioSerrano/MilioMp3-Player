@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -280,7 +279,7 @@ fun HighlightColorWheelPicker(
                     Box(
                         modifier = Modifier
                             .size(if (isSelected) 30.dp else 26.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(3.dp))
                             .background(Color(presetArgb))
                             .border(
                                 width = if (isSelected) 2.5.dp else 1.dp,
@@ -289,7 +288,7 @@ fun HighlightColorWheelPicker(
                                 } else {
                                     MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
                                 },
-                                shape = CircleShape
+                                shape = RoundedCornerShape(3.dp)
                             )
                     )
                 }
@@ -303,7 +302,7 @@ fun HighlightColorWheelPicker(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(3.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(0.75.dp, liveColor.copy(alpha = 0.65f))
             ) {
@@ -315,7 +314,7 @@ fun HighlightColorWheelPicker(
                     Box(
                         modifier = Modifier
                             .size(14.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(2.dp))
                             .background(liveColor)
                     )
                     Text(
@@ -329,6 +328,7 @@ fun HighlightColorWheelPicker(
             if (!isDefault) {
                 TextButton(
                     onClick = onResetDefault,
+                    shape = RoundedCornerShape(3.dp),
                     modifier = Modifier.testTag("reset_highlight_color_button")
                 ) {
                     Text(

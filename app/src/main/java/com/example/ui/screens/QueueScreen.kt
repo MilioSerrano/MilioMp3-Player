@@ -22,13 +22,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.sharp.Close
+import androidx.compose.material.icons.sharp.DeleteSweep
+import androidx.compose.material.icons.sharp.KeyboardArrowDown
+import androidx.compose.material.icons.sharp.Repeat
+import androidx.compose.material.icons.sharp.RepeatOne
+import androidx.compose.material.icons.sharp.Shuffle
+import androidx.compose.material.icons.sharp.Stop
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -100,7 +100,7 @@ fun QueueScreen(
                             .testTag("close_queue_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.KeyboardArrowDown,
+                            imageVector = Icons.Sharp.KeyboardArrowDown,
                             contentDescription = stringResource(R.string.cd_close),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(28.dp)
@@ -123,10 +123,11 @@ fun QueueScreen(
                 if (uiState.queue.isNotEmpty()) {
                     TextButton(
                         onClick = onClearQueue,
+                        shape = RoundedCornerShape(3.dp),
                         modifier = Modifier.testTag("clear_queue_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.DeleteSweep,
+                            imageVector = Icons.Sharp.DeleteSweep,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -147,10 +148,11 @@ fun QueueScreen(
                 FilterChip(
                     selected = uiState.isShuffleEnabled,
                     onClick = onToggleShuffle,
+                    shape = RoundedCornerShape(3.dp),
                     label = { Text("Shuffle") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Filled.Shuffle,
+                            imageVector = Icons.Sharp.Shuffle,
                             contentDescription = stringResource(R.string.cd_shuffle),
                             modifier = Modifier.size(16.dp)
                         )
@@ -165,6 +167,7 @@ fun QueueScreen(
                 FilterChip(
                     selected = uiState.repeatMode != RepeatMode.OFF,
                     onClick = onCycleRepeat,
+                    shape = RoundedCornerShape(3.dp),
                     label = {
                         Text(
                             when (uiState.repeatMode) {
@@ -177,9 +180,9 @@ fun QueueScreen(
                     leadingIcon = {
                         Icon(
                             imageVector = if (uiState.repeatMode == RepeatMode.ONE) {
-                                Icons.Filled.RepeatOne
+                                Icons.Sharp.RepeatOne
                             } else {
-                                Icons.Filled.Repeat
+                                Icons.Sharp.Repeat
                             },
                             contentDescription = stringResource(R.string.cd_repeat),
                             modifier = Modifier.size(16.dp)
@@ -199,10 +202,11 @@ fun QueueScreen(
                     FilterChip(
                         selected = false,
                         onClick = onStopPlayback,
+                        shape = RoundedCornerShape(3.dp),
                         label = { Text("Stop") },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Filled.Stop,
+                                imageVector = Icons.Sharp.Stop,
                                 contentDescription = stringResource(R.string.cd_stop),
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(16.dp)
@@ -218,7 +222,7 @@ fun QueueScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 itemsIndexed(
                     items = uiState.queue,
@@ -226,29 +230,37 @@ fun QueueScreen(
                 ) { index, track ->
                     val isCurrent = index == uiState.currentQueueIndex
                     val isPlaying = isCurrent && uiState.transportState == TransportState.PLAYING
+                    val isFirst = index == 0
+                    val isLast = index == uiState.queue.lastIndex
+                    val itemShape = RoundedCornerShape(
+                        topStart = if (isFirst) 3.dp else 0.dp,
+                        topEnd = if (isFirst) 3.dp else 0.dp,
+                        bottomStart = if (isLast) 3.dp else 0.dp,
+                        bottomEnd = if (isLast) 3.dp else 0.dp
+                    )
 
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = itemShape,
                         color = if (isCurrent) {
                             MaterialTheme.colorScheme.surfaceContainerHigh
                         } else {
                             MaterialTheme.colorScheme.surfaceContainer
                         },
                         border = BorderStroke(
-                            0.75.dp,
-                            if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            if (isCurrent) 1.dp else 0.5.dp,
+                            if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
                             else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(itemShape)
                             .clickable { onPlayQueueIndex(index) }
                             .testTag("queue_item_$index")
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -262,7 +274,7 @@ fun QueueScreen(
                             AlbumArtworkImage(
                                 albumArtPath = track.albumArtPath,
                                 size = 46.dp,
-                                cornerRadius = 4.dp
+                                cornerRadius = 2.dp
                             )
 
                             Spacer(modifier = Modifier.width(12.dp))
@@ -302,7 +314,7 @@ fun QueueScreen(
                                     .testTag("queue_remove_$index")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Close,
+                                    imageVector = Icons.Sharp.Close,
                                     contentDescription = stringResource(R.string.cd_remove_from_queue),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)

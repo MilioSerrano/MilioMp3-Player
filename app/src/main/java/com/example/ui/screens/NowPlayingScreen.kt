@@ -38,20 +38,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.automirrored.sharp.QueueMusic
+import androidx.compose.material.icons.automirrored.sharp.VolumeOff
+import androidx.compose.material.icons.automirrored.sharp.VolumeUp
+import androidx.compose.material.icons.sharp.Close
+import androidx.compose.material.icons.sharp.DeleteSweep
+import androidx.compose.material.icons.sharp.KeyboardArrowDown
+import androidx.compose.material.icons.sharp.KeyboardArrowUp
+import androidx.compose.material.icons.sharp.Pause
+import androidx.compose.material.icons.sharp.PlayArrow
+import androidx.compose.material.icons.sharp.Repeat
+import androidx.compose.material.icons.sharp.RepeatOne
+import androidx.compose.material.icons.sharp.Shuffle
+import androidx.compose.material.icons.sharp.SkipNext
+import androidx.compose.material.icons.sharp.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -181,15 +181,6 @@ fun NowPlayingScreen(
         label = "main_cover_elevation"
     )
 
-    val deckSubtitle = remember(uiState.currentQueueIndex, uiState.queue.size, track.formatLabel) {
-        buildString {
-            if (uiState.queue.size > 1 && uiState.currentQueueIndex >= 0) {
-                append("TRACK ${uiState.currentQueueIndex + 1} OF ${uiState.queue.size} · ")
-            }
-            append(track.formatLabel)
-        }
-    }
-
     val density = LocalDensity.current
     val dismissThresholdPx = with(density) { 112.dp.toPx() }
     val flingMinDragPx = with(density) { 24.dp.toPx() }
@@ -308,7 +299,7 @@ fun NowPlayingScreen(
                 .align(Alignment.TopCenter)
                 .testTag("now_playing_scroll_container"),
             contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             // Main Now Playing Deck
             item(key = "now_playing_deck") {
@@ -320,8 +311,8 @@ fun NowPlayingScreen(
                     Box(
                         modifier = Modifier
                             .padding(top = 2.dp, bottom = 2.dp)
-                            .size(width = 36.dp, height = 4.dp)
-                            .clip(CircleShape)
+                            .size(width = 36.dp, height = 3.dp)
+                            .clip(RoundedCornerShape(1.dp))
                             .background(
                                 if (dragProgress >= 1f) {
                                     MaterialTheme.colorScheme.primary
@@ -332,51 +323,64 @@ fun NowPlayingScreen(
                             .testTag("now_playing_drag_handle")
                     )
 
-                    // Minimal Top Bar (no title branding)
-                    Row(
+                    val isFavTrack = uiState.isFavoriteTrack(track.id)
+                    val isFavArtist = uiState.isFavoriteArtist(track.artist)
+                    val isFavAlbum = uiState.isFavoriteAlbum(track.album)
+                    val haptic = LocalHapticFeedback.current
+
+                    // Clean Top Header: collapse chevron + big centered band logo (no track count / format clutter)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 4.dp)
                     ) {
                         IconButton(
                             onClick = onCollapse,
                             modifier = Modifier
+                                .align(Alignment.CenterStart)
                                 .minimumInteractiveComponentSize()
                                 .testTag("collapse_now_playing_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                imageVector = Icons.Sharp.KeyboardArrowDown,
                                 contentDescription = stringResource(R.string.cd_close),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
 
-                        Text(
-                            text = deckSubtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 8.dp)
-                        )
-
-                        Spacer(modifier = Modifier.size(48.dp))
+                        if (hasArtistLogo) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.Center)
+                                    .padding(start = 42.dp, end = 42.dp, top = 2.dp, bottom = 4.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .combinedClickable(
+                                        onClick = { onExploreArtist(track.artist) },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onToggleFavoriteArtist(track.artist)
+                                        }
+                                    )
+                                    .testTag("now_playing_top_artist_logo"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ArtistWordmarkOrTitle(
+                                    artistName = track.artist,
+                                    logoPath = artistLogoPath,
+                                    logoHeight = 68.dp,
+                                    maxLogoWidth = 420.dp,
+                                    alignment = Alignment.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                    // Maximized Full-Width Album Art with optional bottom band logo overlay
-                    val isFavTrack = uiState.isFavoriteTrack(track.id)
-                    val isFavArtist = uiState.isFavoriteArtist(track.artist)
-                    val isFavAlbum = uiState.isFavoriteAlbum(track.album)
-                    val haptic = LocalHapticFeedback.current
-
+                    // Maximized Full-Width Unobstructed Album Art
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -385,7 +389,7 @@ fun NowPlayingScreen(
                     ) {
                         val artSize = maxWidth.coerceIn(300.dp, 540.dp)
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(3.dp),
                             border = BorderStroke(
                                 width = if (isFavTrack) 1.5.dp else 0.75.dp,
                                 color = if (isFavTrack) {
@@ -401,7 +405,7 @@ fun NowPlayingScreen(
                                     scaleX = coverScale
                                     scaleY = coverScale
                                 }
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(3.dp))
                                 .combinedClickable(
                                     onClick = {},
                                     onLongClick = {
@@ -411,53 +415,11 @@ fun NowPlayingScreen(
                                 )
                                 .testTag("now_playing_cover_art")
                         ) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                AlbumArtworkImage(
-                                    albumArtPath = track.albumArtPath,
-                                    size = artSize,
-                                    cornerRadius = 10.dp
-                                )
-
-                                if (hasArtistLogo) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(artSize * 0.28f)
-                                            .align(Alignment.BottomCenter)
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    0.0f to Color.Transparent,
-                                                    0.45f to Color.Black.copy(alpha = 0.36f),
-                                                    1.0f to Color.Black.copy(alpha = 0.78f)
-                                                )
-                                            )
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .align(Alignment.BottomCenter)
-                                            .combinedClickable(
-                                                onClick = { onExploreArtist(track.artist) },
-                                                onLongClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    onToggleFavoriteArtist(track.artist)
-                                                }
-                                            )
-                                            .padding(bottom = 10.dp, start = 16.dp, end = 16.dp)
-                                            .testTag("now_playing_cover_artist_logo"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        ArtistWordmarkOrTitle(
-                                            artistName = track.artist,
-                                            logoPath = artistLogoPath,
-                                            logoHeight = 56.dp,
-                                            maxLogoWidth = (artSize - 36.dp).coerceAtLeast(180.dp),
-                                            alignment = Alignment.Center,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
+                            AlbumArtworkImage(
+                                albumArtPath = track.albumArtPath,
+                                size = artSize,
+                                cornerRadius = 3.dp
+                            )
                         }
                     }
 
@@ -480,7 +442,7 @@ fun NowPlayingScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .combinedClickable(
                                 onClick = {},
                                 onLongClick = {
@@ -519,7 +481,7 @@ fun NowPlayingScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .weight(1f, fill = false)
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(2.dp))
                                 .combinedClickable(
                                     onClick = { onExploreArtist(track.artist) },
                                     onLongClick = {
@@ -550,7 +512,7 @@ fun NowPlayingScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .weight(1f, fill = false)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(2.dp))
                                     .combinedClickable(
                                         onClick = { onExploreAlbum(track.album) },
                                         onLongClick = {
@@ -708,7 +670,7 @@ fun NowPlayingScreen(
                                 .testTag("now_playing_shuffle_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Shuffle,
+                                imageVector = Icons.Sharp.Shuffle,
                                 contentDescription = stringResource(R.string.cd_shuffle),
                                 tint = if (uiState.isShuffleEnabled) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant
@@ -722,7 +684,7 @@ fun NowPlayingScreen(
                                 .testTag("now_playing_prev_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.SkipPrevious,
+                                imageVector = Icons.Sharp.SkipPrevious,
                                 contentDescription = stringResource(R.string.cd_previous),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(28.dp)
@@ -731,12 +693,12 @@ fun NowPlayingScreen(
 
                         Surface(
                             onClick = onTogglePlayPause,
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(4.dp),
                             color = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                             shadowElevation = 6.dp,
                             modifier = Modifier
-                                .size(60.dp)
+                                .size(58.dp)
                                 .testTag("now_playing_play_pause_button")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -748,7 +710,7 @@ fun NowPlayingScreen(
                                     )
                                 } else {
                                     Icon(
-                                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                        imageVector = if (isPlaying) Icons.Sharp.Pause else Icons.Sharp.PlayArrow,
                                         contentDescription = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
                                         modifier = Modifier.size(30.dp)
                                     )
@@ -763,7 +725,7 @@ fun NowPlayingScreen(
                                 .testTag("now_playing_next_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.SkipNext,
+                                imageVector = Icons.Sharp.SkipNext,
                                 contentDescription = stringResource(R.string.cd_next),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(28.dp)
@@ -778,9 +740,9 @@ fun NowPlayingScreen(
                         ) {
                             Icon(
                                 imageVector = if (uiState.repeatMode == RepeatMode.ONE) {
-                                    Icons.Filled.RepeatOne
+                                    Icons.Sharp.RepeatOne
                                 } else {
-                                    Icons.Filled.Repeat
+                                    Icons.Sharp.Repeat
                                 },
                                 contentDescription = stringResource(R.string.cd_repeat),
                                 tint = if (uiState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary
@@ -793,7 +755,7 @@ fun NowPlayingScreen(
 
                     // Device Media Volume Deck
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.74f),
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                         modifier = Modifier
@@ -815,9 +777,9 @@ fun NowPlayingScreen(
                             ) {
                                 Icon(
                                     imageVector = if (uiState.isMuted || uiState.volumePercent == 0) {
-                                        Icons.AutoMirrored.Filled.VolumeOff
+                                        Icons.AutoMirrored.Sharp.VolumeOff
                                     } else {
-                                        Icons.AutoMirrored.Filled.VolumeUp
+                                        Icons.AutoMirrored.Sharp.VolumeUp
                                     },
                                     contentDescription = stringResource(R.string.cd_mute),
                                     tint = if (uiState.isMuted) MaterialTheme.colorScheme.error
@@ -866,7 +828,7 @@ fun NowPlayingScreen(
                                 listState.animateScrollToItem(1)
                             }
                         },
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.62f),
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                         modifier = Modifier
@@ -879,7 +841,7 @@ fun NowPlayingScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                imageVector = Icons.AutoMirrored.Sharp.QueueMusic,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
@@ -890,7 +852,7 @@ fun NowPlayingScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Icon(
-                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                imageVector = Icons.Sharp.KeyboardArrowDown,
                                 contentDescription = stringResource(R.string.cd_queue),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
@@ -905,7 +867,7 @@ fun NowPlayingScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
                 ) {
                     HorizontalDivider(
                         thickness = 0.75.dp,
@@ -937,10 +899,11 @@ fun NowPlayingScreen(
                             if (uiState.queue.isNotEmpty()) {
                                 TextButton(
                                     onClick = onClearQueue,
+                                    shape = RoundedCornerShape(3.dp),
                                     modifier = Modifier.testTag("now_playing_clear_queue_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.DeleteSweep,
+                                        imageVector = Icons.Sharp.DeleteSweep,
                                         contentDescription = null,
                                         modifier = Modifier.size(17.dp)
                                     )
@@ -959,7 +922,7 @@ fun NowPlayingScreen(
                                     .testTag("scroll_back_to_player_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.KeyboardArrowUp,
+                                    imageVector = Icons.Sharp.KeyboardArrowUp,
                                     contentDescription = "Back to player",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -976,33 +939,41 @@ fun NowPlayingScreen(
             ) { index, queueTrack ->
                 val isCurrent = index == uiState.currentQueueIndex
                 val isPlayingThis = isCurrent && isPlaying
+                val isFirst = index == 0
+                val isLast = index == uiState.queue.lastIndex
+                val itemShape = RoundedCornerShape(
+                    topStart = if (isFirst) 3.dp else 0.dp,
+                    topEnd = if (isFirst) 3.dp else 0.dp,
+                    bottomStart = if (isLast) 3.dp else 0.dp,
+                    bottomEnd = if (isLast) 3.dp else 0.dp
+                )
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = itemShape,
                     color = if (isCurrent) {
                         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
                     } else {
                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
                     },
                     border = BorderStroke(
-                        width = 0.75.dp,
+                        width = if (isCurrent) 1.dp else 0.5.dp,
                         color = if (isCurrent) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
                         } else {
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
                         }
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(itemShape)
                         .clickable { onPlayQueueIndex(index) }
                         .testTag("now_playing_queue_item_$index")
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -1016,7 +987,7 @@ fun NowPlayingScreen(
                         AlbumArtworkImage(
                             albumArtPath = queueTrack.albumArtPath,
                             size = 44.dp,
-                            cornerRadius = 4.dp
+                            cornerRadius = 2.dp
                         )
 
                         Spacer(modifier = Modifier.width(10.dp))
@@ -1056,7 +1027,7 @@ fun NowPlayingScreen(
                                 .testTag("now_playing_queue_remove_$index")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Close,
+                                imageVector = Icons.Sharp.Close,
                                 contentDescription = stringResource(R.string.cd_remove_from_queue),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)

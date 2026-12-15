@@ -42,24 +42,24 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.automirrored.sharp.ArrowBack
+import androidx.compose.material.icons.automirrored.sharp.PlaylistAdd
+import androidx.compose.material.icons.automirrored.sharp.QueueMusic
+import androidx.compose.material.icons.automirrored.sharp.Sort
+import androidx.compose.material.icons.sharp.Add
+import androidx.compose.material.icons.sharp.Album
+import androidx.compose.material.icons.sharp.AudioFile
+import androidx.compose.material.icons.sharp.Close
+import androidx.compose.material.icons.sharp.Dns
+import androidx.compose.material.icons.sharp.FolderOpen
+import androidx.compose.material.icons.sharp.KeyboardArrowDown
+import androidx.compose.material.icons.sharp.LibraryMusic
+import androidx.compose.material.icons.sharp.MoreVert
+import androidx.compose.material.icons.sharp.Person
+import androidx.compose.material.icons.sharp.PlayArrow
+import androidx.compose.material.icons.sharp.Search
+import androidx.compose.material.icons.sharp.Settings
+import androidx.compose.material.icons.sharp.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -247,7 +247,7 @@ fun LibraryScreen(
         ) { isSearching ->
             if (isSearching) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(3.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
@@ -269,7 +269,7 @@ fun LibraryScreen(
                                 .testTag("close_search_button")
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Sharp.ArrowBack,
                                 contentDescription = stringResource(R.string.cd_close),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(20.dp)
@@ -316,7 +316,7 @@ fun LibraryScreen(
                                     .testTag("clear_search_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Close,
+                                    imageVector = Icons.Sharp.Close,
                                     contentDescription = stringResource(R.string.cd_clear_search),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
@@ -360,7 +360,7 @@ fun LibraryScreen(
                                 .testTag("open_search_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Search,
+                                imageVector = Icons.Sharp.Search,
                                 contentDescription = stringResource(R.string.cd_search),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(21.dp)
@@ -375,7 +375,7 @@ fun LibraryScreen(
                             .testTag("open_settings_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Settings,
+                            imageVector = Icons.Sharp.Settings,
                             contentDescription = stringResource(R.string.cd_settings),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(21.dp)
@@ -430,7 +430,7 @@ fun LibraryScreen(
 
             if (showDiscoveryStrip || showTagStrip) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(3.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                     modifier = Modifier
@@ -474,7 +474,7 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(3.dp)
-                                    .clip(RoundedCornerShape(50)),
+                                    .clip(RoundedCornerShape(1.dp)),
                                 color = MaterialTheme.colorScheme.primary,
                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                             )
@@ -486,7 +486,7 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(3.dp)
-                                    .clip(RoundedCornerShape(50)),
+                                    .clip(RoundedCornerShape(1.dp)),
                                 color = MaterialTheme.colorScheme.primary,
                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                             )
@@ -497,7 +497,7 @@ fun LibraryScreen(
 
             // Tier 2: Compact single-row segmented Artists | Albums | Tracks | Playlists tabs
             Surface(
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(3.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
@@ -515,7 +515,7 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 32.dp)
-                                .clip(RoundedCornerShape(7.dp))
+                                .clip(RoundedCornerShape(2.dp))
                                 .background(
                                     if (selected) MaterialTheme.colorScheme.primary
                                     else Color.Transparent
@@ -561,7 +561,7 @@ fun LibraryScreen(
                 ) {
                     Surface(
                         onClick = { onSelectPlaylist(null) },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                         modifier = Modifier
@@ -575,7 +575,7 @@ fun LibraryScreen(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Sharp.ArrowBack,
                                 contentDescription = "Back",
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(14.dp)
@@ -595,7 +595,7 @@ fun LibraryScreen(
                     Box {
                         Surface(
                             onClick = { showPlaylistTrackSortMenu = true },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                             modifier = Modifier
@@ -608,7 +608,7 @@ fun LibraryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                                    imageVector = Icons.AutoMirrored.Sharp.Sort,
                                     contentDescription = stringResource(R.string.cd_sort),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(14.dp)
@@ -647,7 +647,7 @@ fun LibraryScreen(
 
                     Surface(
                         onClick = onToggleFavoritesFilter,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = if (uiState.showFavoritesOnly) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -698,7 +698,7 @@ fun LibraryScreen(
                         Box {
                             Surface(
                                 onClick = { showPlaylistSortMenu = true },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                                 modifier = Modifier
@@ -711,7 +711,7 @@ fun LibraryScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                                        imageVector = Icons.AutoMirrored.Sharp.Sort,
                                         contentDescription = stringResource(R.string.cd_sort),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(14.dp)
@@ -764,7 +764,7 @@ fun LibraryScreen(
                             pendingTrackForNewPlaylist = null
                             showCreatePlaylistDialog = true
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .defaultMinSize(minHeight = 30.dp)
@@ -776,7 +776,7 @@ fun LibraryScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Add,
+                                imageVector = Icons.Sharp.Add,
                                 contentDescription = stringResource(R.string.cd_create_playlist),
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(15.dp)
@@ -805,7 +805,7 @@ fun LibraryScreen(
                         Box {
                             Surface(
                                 onClick = { showSortMenu = true },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                                 modifier = Modifier
@@ -818,7 +818,7 @@ fun LibraryScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                                        imageVector = Icons.AutoMirrored.Sharp.Sort,
                                         contentDescription = stringResource(R.string.cd_sort),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(14.dp)
@@ -857,7 +857,7 @@ fun LibraryScreen(
 
                         Surface(
                             onClick = onToggleFavoritesFilter,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = if (uiState.showFavoritesOnly) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -924,7 +924,7 @@ fun LibraryScreen(
                                     onSelectArtist(null)
                                 }
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                             modifier = Modifier
@@ -938,7 +938,7 @@ fun LibraryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    imageVector = Icons.AutoMirrored.Sharp.ArrowBack,
                                     contentDescription = "Back",
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(14.dp)
@@ -958,7 +958,7 @@ fun LibraryScreen(
                             Box {
                                 Surface(
                                     onClick = { showArtistSortMenu = true },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(3.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
                                     modifier = Modifier
@@ -971,7 +971,7 @@ fun LibraryScreen(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                                            imageVector = Icons.AutoMirrored.Sharp.Sort,
                                             contentDescription = "Sort artist tracks",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(14.dp)
@@ -1025,7 +1025,7 @@ fun LibraryScreen(
                 val haptic = LocalHapticFeedback.current
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(3.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(
                         width = if (isArtistFav) 1.25.dp else 0.85.dp,
@@ -1039,7 +1039,7 @@ fun LibraryScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(3.dp))
                         .combinedClickable(
                             onClick = {},
                             onLongClick = {
@@ -1418,13 +1418,13 @@ fun LibraryScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Surface(
-                                            shape = RoundedCornerShape(7.dp),
+                                            shape = RoundedCornerShape(3.dp),
                                             color = MaterialTheme.colorScheme.primary,
                                             contentColor = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .defaultMinSize(minHeight = 28.dp)
-                                                .clip(RoundedCornerShape(7.dp))
+                                                .clip(RoundedCornerShape(3.dp))
                                                 .clickable { onPlayTrack(tracks.first(), tracks) }
                                                 .testTag("play_all_tracks_button")
                                         ) {
@@ -1436,7 +1436,7 @@ fun LibraryScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Filled.PlayArrow,
+                                                    imageVector = Icons.Sharp.PlayArrow,
                                                     contentDescription = null,
                                                     modifier = Modifier.size(13.dp)
                                                 )
@@ -1449,14 +1449,14 @@ fun LibraryScreen(
                                             }
                                         }
                                         Surface(
-                                            shape = RoundedCornerShape(7.dp),
+                                            shape = RoundedCornerShape(3.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainer,
                                             contentColor = MaterialTheme.colorScheme.onSurface,
                                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .defaultMinSize(minHeight = 28.dp)
-                                                .clip(RoundedCornerShape(7.dp))
+                                                .clip(RoundedCornerShape(3.dp))
                                                 .clickable {
                                                     val shuffled = tracks.shuffled()
                                                     onPlayTrack(shuffled.first(), shuffled)
@@ -1471,7 +1471,7 @@ fun LibraryScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Filled.Shuffle,
+                                                    imageVector = Icons.Sharp.Shuffle,
                                                     contentDescription = null,
                                                     tint = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(13.dp)
@@ -1506,7 +1506,7 @@ fun LibraryScreen(
                                             val artistLogo = resolveArtistLogoPath(albumArtist, uiState.artistLogoPaths)
                                             val haptic = LocalHapticFeedback.current
                                             Surface(
-                                                shape = RoundedCornerShape(14.dp),
+                                                shape = RoundedCornerShape(3.dp),
                                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                                 border = BorderStroke(
                                                     width = if (isAlbumFav) 1.25.dp else 0.75.dp,
@@ -1516,7 +1516,7 @@ fun LibraryScreen(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .padding(bottom = 2.dp)
-                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .clip(RoundedCornerShape(3.dp))
                                                     .combinedClickable(
                                                         onClick = {},
                                                         onLongClick = {
@@ -1536,7 +1536,7 @@ fun LibraryScreen(
                                                     AlbumArtworkImage(
                                                         albumArtPath = albumArt,
                                                         size = 92.dp,
-                                                        cornerRadius = 10.dp
+                                                        cornerRadius = 2.dp
                                                     )
                                                     Column(
                                                         modifier = Modifier.weight(1f),
@@ -1593,13 +1593,13 @@ fun LibraryScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 Surface(
-                                                    shape = RoundedCornerShape(7.dp),
+                                                    shape = RoundedCornerShape(3.dp),
                                                     color = MaterialTheme.colorScheme.primary,
                                                     contentColor = MaterialTheme.colorScheme.onPrimary,
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .defaultMinSize(minHeight = 28.dp)
-                                                        .clip(RoundedCornerShape(7.dp))
+                                                        .clip(RoundedCornerShape(3.dp))
                                                         .clickable { onPlayTrack(tracks.first(), tracks) }
                                                         .testTag("play_all_tracks_button")
                                                 ) {
@@ -1611,7 +1611,7 @@ fun LibraryScreen(
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
                                                         Icon(
-                                                            imageVector = Icons.Filled.PlayArrow,
+                                                            imageVector = Icons.Sharp.PlayArrow,
                                                             contentDescription = null,
                                                             modifier = Modifier.size(13.dp)
                                                         )
@@ -1624,14 +1624,14 @@ fun LibraryScreen(
                                                     }
                                                 }
                                                 Surface(
-                                                    shape = RoundedCornerShape(7.dp),
+                                                    shape = RoundedCornerShape(3.dp),
                                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                                     contentColor = MaterialTheme.colorScheme.onSurface,
                                                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .defaultMinSize(minHeight = 28.dp)
-                                                        .clip(RoundedCornerShape(7.dp))
+                                                        .clip(RoundedCornerShape(3.dp))
                                                         .clickable {
                                                             val shuffled = tracks.shuffled()
                                                             onPlayTrack(shuffled.first(), shuffled)
@@ -1646,7 +1646,7 @@ fun LibraryScreen(
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
                                                         Icon(
-                                                            imageVector = Icons.Filled.Shuffle,
+                                                            imageVector = Icons.Sharp.Shuffle,
                                                             contentDescription = null,
                                                             tint = MaterialTheme.colorScheme.primary,
                                                             modifier = Modifier.size(13.dp)
@@ -1951,7 +1951,7 @@ private fun EmptyLibraryOnboarding(
     ) {
         item {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(3.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
@@ -1977,7 +1977,7 @@ private fun EmptyLibraryOnboarding(
 
                     Button(
                         onClick = onConnectFolder,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(3.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1985,7 +1985,7 @@ private fun EmptyLibraryOnboarding(
                             .testTag("connect_folder_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.FolderOpen,
+                            imageVector = Icons.Sharp.FolderOpen,
                             contentDescription = null,
                             modifier = Modifier.size(17.dp)
                         )
@@ -1998,7 +1998,7 @@ private fun EmptyLibraryOnboarding(
 
                     OutlinedButton(
                         onClick = onConnectNas,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(3.dp),
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
                         modifier = Modifier
@@ -2007,7 +2007,7 @@ private fun EmptyLibraryOnboarding(
                             .testTag("connect_nas_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Dns,
+                            imageVector = Icons.Sharp.Dns,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(17.dp)
@@ -2021,7 +2021,7 @@ private fun EmptyLibraryOnboarding(
 
                     OutlinedButton(
                         onClick = onImportFiles,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(3.dp),
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
                         modifier = Modifier
@@ -2030,7 +2030,7 @@ private fun EmptyLibraryOnboarding(
                             .testTag("import_files_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.AudioFile,
+                            imageVector = Icons.Sharp.AudioFile,
                             contentDescription = null,
                             modifier = Modifier.size(17.dp)
                         )
@@ -2046,7 +2046,7 @@ private fun EmptyLibraryOnboarding(
 
         item {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(3.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
@@ -2093,7 +2093,7 @@ private fun SignalStepRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(2.dp),
             color = MaterialTheme.colorScheme.primaryContainer
         ) {
             Text(
@@ -2152,7 +2152,7 @@ private fun LibraryEmptyFilterCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedButton(
                     onClick = onClearFilter,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(3.dp),
                     modifier = Modifier.testTag("empty_favorites_show_all_button")
                 ) {
                     Text("Show All")
@@ -2179,7 +2179,7 @@ private fun TrackListCard(
     val haptic = LocalHapticFeedback.current
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(3.dp),
         color = if (isCurrent) {
             MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
@@ -2195,7 +2195,7 @@ private fun TrackListCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(3.dp))
             .combinedClickable(
                 onClick = onPlay,
                 onLongClick = {
@@ -2215,13 +2215,13 @@ private fun TrackListCard(
                 AlbumArtworkImage(
                     albumArtPath = track.albumArtPath,
                     size = 52.dp,
-                    cornerRadius = 4.dp
+                    cornerRadius = 2.dp
                 )
                 if (isCurrent) {
                     Box(
                         modifier = Modifier
                             .size(52.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .background(Color.Black.copy(alpha = 0.55f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -2274,7 +2274,7 @@ private fun TrackListCard(
                         .testTag("track_options_${track.streamToken}")
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.MoreVert,
+                        imageVector = Icons.Sharp.MoreVert,
                         contentDescription = stringResource(R.string.cd_more_options),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2285,7 +2285,7 @@ private fun TrackListCard(
                 ) {
                     DropdownMenuItem(
                         text = { Text("Play Now") },
-                        leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Sharp.PlayArrow, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
                             onPlay()
@@ -2294,7 +2294,7 @@ private fun TrackListCard(
                     DropdownMenuItem(
                         text = { Text("Add to Playlist") },
                         leadingIcon = {
-                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+                            Icon(Icons.AutoMirrored.Sharp.PlaylistAdd, contentDescription = null)
                         },
                         onClick = {
                             menuExpanded = false
@@ -2303,7 +2303,7 @@ private fun TrackListCard(
                     )
                     DropdownMenuItem(
                         text = { Text("Play Next") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Sharp.QueueMusic, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
                             onPlayNext()
@@ -2311,7 +2311,7 @@ private fun TrackListCard(
                     )
                     DropdownMenuItem(
                         text = { Text("Add to Queue") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Sharp.QueueMusic, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
                             onAddToQueue()
@@ -2358,7 +2358,7 @@ private fun GroupedCollectionList(
     Column(modifier = modifier.fillMaxWidth()) {
         if (groups.isNotEmpty()) {
             Surface(
-                shape = RoundedCornerShape(7.dp),
+                shape = RoundedCornerShape(3.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
@@ -2366,7 +2366,7 @@ private fun GroupedCollectionList(
                     .fillMaxWidth()
                     .padding(top = 2.dp, bottom = 6.dp)
                     .defaultMinSize(minHeight = 28.dp)
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(3.dp))
                     .clickable(onClick = onShuffleAll)
                     .testTag(if (isArtist) "shuffle_all_artists_button" else "shuffle_all_albums_button")
             ) {
@@ -2378,7 +2378,7 @@ private fun GroupedCollectionList(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Shuffle,
+                        imageVector = Icons.Sharp.Shuffle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(13.dp)
@@ -2410,7 +2410,7 @@ private fun GroupedCollectionList(
             val resolvedLogoPath = if (isArtist) resolveArtistLogoPath(name, artistLogoPaths) else null
             val hasRowLogo = isArtist && (resolvedLogoPath != null || isMaidenArtistRow)
             val haptic = LocalHapticFeedback.current
-            val cardCorner = if (isArtist) 10.dp else 12.dp
+            val cardCorner = 3.dp
             val thumbSize = if (isArtist) 46.dp else 56.dp
 
             Surface(
@@ -2452,18 +2452,18 @@ private fun GroupedCollectionList(
                         AlbumArtworkImage(
                             albumArtPath = coverArt,
                             size = thumbSize,
-                            cornerRadius = 4.dp
+                            cornerRadius = 2.dp
                         )
                     } else {
                         Box(
                             modifier = Modifier
                                 .size(thumbSize)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(2.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = if (isArtist) Icons.Filled.Person else Icons.Filled.Album,
+                                imageVector = if (isArtist) Icons.Sharp.Person else Icons.Sharp.Album,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(if (isArtist) 22.dp else 24.dp)
@@ -2535,7 +2535,7 @@ private fun GroupedCollectionList(
                             .testTag("shuffle_group_${name.hashCode()}")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Shuffle,
+                            imageVector = Icons.Sharp.Shuffle,
                             contentDescription = stringResource(R.string.cd_shuffle),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
@@ -2549,7 +2549,7 @@ private fun GroupedCollectionList(
                             .testTag("play_group_${name.hashCode()}")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.PlayArrow,
+                            imageVector = Icons.Sharp.PlayArrow,
                             contentDescription = stringResource(R.string.cd_play),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
@@ -2592,7 +2592,7 @@ private fun ExpandableArtistAlbumCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(3.dp),
         color = if (isExpanded || hasCurrentTrack) {
             MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
@@ -2629,18 +2629,18 @@ private fun ExpandableArtistAlbumCard(
                     AlbumArtworkImage(
                         albumArtPath = coverArt,
                         size = 56.dp,
-                        cornerRadius = 4.dp
+                        cornerRadius = 2.dp
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .size(56.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Album,
+                            imageVector = Icons.Sharp.Album,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
@@ -2690,7 +2690,7 @@ private fun ExpandableArtistAlbumCard(
                         .testTag("shuffle_artist_album_${section.albumName.hashCode()}")
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Shuffle,
+                        imageVector = Icons.Sharp.Shuffle,
                         contentDescription = stringResource(R.string.cd_shuffle),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
@@ -2704,7 +2704,7 @@ private fun ExpandableArtistAlbumCard(
                         .testTag("play_artist_album_${section.albumName.hashCode()}")
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.PlayArrow,
+                        imageVector = Icons.Sharp.PlayArrow,
                         contentDescription = stringResource(R.string.cd_play),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
@@ -2712,7 +2712,7 @@ private fun ExpandableArtistAlbumCard(
                 }
 
                 Icon(
-                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    imageVector = Icons.Sharp.KeyboardArrowDown,
                     contentDescription = if (isExpanded) "Collapse album" else "Expand album",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
@@ -2854,7 +2854,7 @@ private fun ArtistAlbumTrackRow(
                     .testTag("artist_album_track_options_${track.streamToken}")
             ) {
                 Icon(
-                    imageVector = Icons.Filled.MoreVert,
+                    imageVector = Icons.Sharp.MoreVert,
                     contentDescription = stringResource(R.string.cd_more_options),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
@@ -2866,7 +2866,7 @@ private fun ArtistAlbumTrackRow(
             ) {
                 DropdownMenuItem(
                     text = { Text("Play Now") },
-                    leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Sharp.PlayArrow, contentDescription = null) },
                     onClick = {
                         menuExpanded = false
                         onPlay()
@@ -2875,7 +2875,7 @@ private fun ArtistAlbumTrackRow(
                 DropdownMenuItem(
                     text = { Text("Add to Playlist") },
                     leadingIcon = {
-                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Sharp.PlaylistAdd, contentDescription = null)
                     },
                     onClick = {
                         menuExpanded = false
@@ -2884,7 +2884,7 @@ private fun ArtistAlbumTrackRow(
                 )
                 DropdownMenuItem(
                     text = { Text("Play Next") },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Sharp.QueueMusic, contentDescription = null) },
                     onClick = {
                         menuExpanded = false
                         onPlayNext()
@@ -2892,7 +2892,7 @@ private fun ArtistAlbumTrackRow(
                 )
                 DropdownMenuItem(
                     text = { Text("Add to Queue") },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Sharp.QueueMusic, contentDescription = null) },
                     onClick = {
                         menuExpanded = false
                         onAddToQueue()

@@ -30,20 +30,19 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.ViewCarousel
+import androidx.compose.material.icons.automirrored.sharp.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.sharp.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.sharp.QueueMusic
+import androidx.compose.material.icons.automirrored.sharp.ViewList
+import androidx.compose.material.icons.sharp.Album
+import androidx.compose.material.icons.sharp.GridView
+import androidx.compose.material.icons.sharp.Person
+import androidx.compose.material.icons.sharp.PlayArrow
+import androidx.compose.material.icons.sharp.Shuffle
+import androidx.compose.material.icons.sharp.ViewCarousel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -111,7 +110,7 @@ fun DisplayModeToggleRow(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(9.dp),
+        shape = RoundedCornerShape(3.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
         modifier = modifier
@@ -124,9 +123,9 @@ fun DisplayModeToggleRow(
             LibraryDisplayMode.entries.forEach { mode ->
                 val selected = selectedMode == mode
                 val icon: ImageVector = when (mode) {
-                    LibraryDisplayMode.LIST -> Icons.AutoMirrored.Filled.ViewList
-                    LibraryDisplayMode.TILES -> Icons.Filled.GridView
-                    LibraryDisplayMode.SLIDESHOW -> Icons.Filled.ViewCarousel
+                    LibraryDisplayMode.LIST -> Icons.AutoMirrored.Sharp.ViewList
+                    LibraryDisplayMode.TILES -> Icons.Sharp.GridView
+                    LibraryDisplayMode.SLIDESHOW -> Icons.Sharp.ViewCarousel
                 }
                 val contentDesc = when (mode) {
                     LibraryDisplayMode.LIST -> stringResource(R.string.cd_view_list)
@@ -137,7 +136,7 @@ fun DisplayModeToggleRow(
                 Box(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 30.dp, minHeight = 30.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(
                             if (selected) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.surfaceContainerLow
@@ -210,14 +209,14 @@ fun ResponsiveAlbumArtwork(
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(3.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (isArtistFallback) Icons.Filled.Person else Icons.Filled.Album,
+                            imageVector = if (isArtistFallback) Icons.Sharp.Person else Icons.Sharp.Album,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp)
@@ -262,13 +261,13 @@ fun CoverTileGridView(
             ) {
                 if (onPlayAll != null) {
                     Surface(
-                        shape = RoundedCornerShape(7.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 28.dp)
-                            .clip(RoundedCornerShape(7.dp))
+                            .clip(RoundedCornerShape(3.dp))
                             .clickable(onClick = onPlayAll)
                             .testTag("tiles_play_all_button")
                     ) {
@@ -280,7 +279,7 @@ fun CoverTileGridView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.PlayArrow,
+                                imageVector = Icons.Sharp.PlayArrow,
                                 contentDescription = null,
                                 modifier = Modifier.size(13.dp)
                             )
@@ -295,14 +294,14 @@ fun CoverTileGridView(
                 }
                 if (onShuffleAll != null) {
                     Surface(
-                        shape = RoundedCornerShape(7.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 28.dp)
-                            .clip(RoundedCornerShape(7.dp))
+                            .clip(RoundedCornerShape(3.dp))
                             .clickable(onClick = onShuffleAll)
                             .testTag("tiles_shuffle_all_button")
                     ) {
@@ -314,7 +313,7 @@ fun CoverTileGridView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Shuffle,
+                                imageVector = Icons.Sharp.Shuffle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(13.dp)
@@ -356,7 +355,7 @@ private fun CoverTileCard(
 ) {
     val haptic = LocalHapticFeedback.current
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(3.dp),
         color = if (item.isCurrent) {
             MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
@@ -372,7 +371,7 @@ private fun CoverTileCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(3.dp))
             .combinedClickable(
                 onClick = item.onOpenOrPlay,
                 onLongClick = item.onToggleFavorite?.let { toggleFav ->
@@ -396,7 +395,7 @@ private fun CoverTileCard(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Subtle bottom scrim so overlay action pills remain crisp on bright covers
+                // Subtle bottom scrim so overlay action badges remain crisp on bright covers
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -412,7 +411,7 @@ private fun CoverTileCard(
                 // Active playing acoustic bars badge
                 if (item.isCurrent) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(2.dp),
                         color = MaterialTheme.colorScheme.background.copy(alpha = 0.80f),
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
                         modifier = Modifier
@@ -429,10 +428,10 @@ private fun CoverTileCard(
                     }
                 }
 
-                // Compact year / track count / duration pill
+                // Compact year / track count / duration badge
                 item.badgeText?.let { badge ->
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(2.dp),
                         color = MaterialTheme.colorScheme.background.copy(alpha = 0.76f),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -447,7 +446,7 @@ private fun CoverTileCard(
                     }
                 }
 
-                // Quick Play circular button with 48dp accessible touch target
+                // Quick Play squared button with 48dp accessible touch target
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -458,15 +457,15 @@ private fun CoverTileCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         shadowElevation = 6.dp,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.PlayArrow,
+                                imageVector = Icons.Sharp.PlayArrow,
                                 contentDescription = stringResource(R.string.cd_play),
                                 modifier = Modifier.size(20.dp)
                             )
@@ -581,7 +580,7 @@ fun CoverSlideshowView(
         modifier = modifier
             .fillMaxWidth()
             .padding(bottom = bottomPadding)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(4.dp))
             .testTag("library_slideshow_view")
     ) {
         val availableWidth = maxWidth
@@ -638,7 +637,7 @@ fun CoverSlideshowView(
                 val absOffset = abs(pageOffset).coerceIn(0f, 1f)
 
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(3.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shadowElevation = lerp(4f, 18f, 1f - absOffset).dp,
                     border = BorderStroke(
@@ -660,7 +659,7 @@ fun CoverSlideshowView(
                             rotationY = (pageOffset * -14f).coerceIn(-18f, 18f)
                             cameraDistance = 14f * density
                         }
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(3.dp))
                         .combinedClickable(
                             onClick = {
                                 if (page != pagerState.currentPage) {
@@ -690,7 +689,7 @@ fun CoverSlideshowView(
 
                         if (item.isCurrent) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(2.dp),
                                 color = MaterialTheme.colorScheme.background.copy(alpha = 0.82f),
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                                 modifier = Modifier
@@ -718,7 +717,7 @@ fun CoverSlideshowView(
 
                         item.badgeText?.let { badge ->
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(2.dp),
                                 color = MaterialTheme.colorScheme.background.copy(alpha = 0.78f),
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
@@ -761,7 +760,7 @@ fun CoverSlideshowView(
                         .testTag("slideshow_prev_button")
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        imageVector = Icons.AutoMirrored.Sharp.KeyboardArrowLeft,
                         contentDescription = stringResource(R.string.cd_previous_slide),
                         tint = if (activeIndex > 0) {
                             MaterialTheme.colorScheme.onSurface
@@ -794,7 +793,7 @@ fun CoverSlideshowView(
                         modifier = Modifier
                             .fillMaxWidth(0.65f)
                             .height(3.dp)
-                            .clip(RoundedCornerShape(50)),
+                            .clip(RoundedCornerShape(1.dp)),
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
                     )
@@ -814,7 +813,7 @@ fun CoverSlideshowView(
                         .testTag("slideshow_next_button")
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        imageVector = Icons.AutoMirrored.Sharp.KeyboardArrowRight,
                         contentDescription = stringResource(R.string.cd_next_slide),
                         tint = if (activeIndex < items.lastIndex) {
                             MaterialTheme.colorScheme.onSurface
@@ -893,12 +892,12 @@ fun CoverSlideshowView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(7.dp),
+                    shape = RoundedCornerShape(3.dp),
                     color = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
                         .defaultMinSize(minHeight = 28.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(RoundedCornerShape(3.dp))
                         .clickable(onClick = activeItem.onPlay)
                         .testTag("slideshow_play_button")
                 ) {
@@ -908,7 +907,7 @@ fun CoverSlideshowView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.PlayArrow,
+                            imageVector = Icons.Sharp.PlayArrow,
                             contentDescription = null,
                             modifier = Modifier.size(13.dp)
                         )
@@ -923,13 +922,13 @@ fun CoverSlideshowView(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(7.dp),
+                    shape = RoundedCornerShape(3.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 28.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(RoundedCornerShape(3.dp))
                         .clickable(onClick = activeItem.onShuffleOrQueue)
                         .testTag("slideshow_secondary_button")
                 ) {
@@ -940,9 +939,9 @@ fun CoverSlideshowView(
                     ) {
                         Icon(
                             imageVector = if (activeItem.secondaryIsQueue) {
-                                Icons.AutoMirrored.Filled.QueueMusic
+                                Icons.AutoMirrored.Sharp.QueueMusic
                             } else {
-                                Icons.Filled.Shuffle
+                                Icons.Sharp.Shuffle
                             },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -960,13 +959,13 @@ fun CoverSlideshowView(
 
                 if (onShuffleAll != null) {
                     Surface(
-                        shape = RoundedCornerShape(7.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 28.dp)
-                            .clip(RoundedCornerShape(7.dp))
+                            .clip(RoundedCornerShape(3.dp))
                             .clickable(onClick = onShuffleAll)
                             .testTag("slideshow_shuffle_all_button")
                     ) {
@@ -976,7 +975,7 @@ fun CoverSlideshowView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Shuffle,
+                                imageVector = Icons.Sharp.Shuffle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(13.dp)
@@ -1032,7 +1031,7 @@ private fun ShowcaseEmptyState(
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedButton(
                     onClick = onClearFilter,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(3.dp),
                     modifier = Modifier.testTag("empty_favorites_show_all_button")
                 ) {
                     Text("Show All")

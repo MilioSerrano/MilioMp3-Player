@@ -26,13 +26,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.automirrored.sharp.QueueMusic
+import androidx.compose.material.icons.sharp.Pause
+import androidx.compose.material.icons.sharp.PlayArrow
+import androidx.compose.material.icons.sharp.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -84,7 +83,7 @@ import kotlin.math.sin
 fun AlbumArtworkImage(
     albumArtPath: String?,
     size: Dp,
-    cornerRadius: Dp = 4.dp,
+    cornerRadius: Dp = 2.dp,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -271,7 +270,7 @@ fun MiniPlayerBar(
             .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(3.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             border = BorderStroke(
                 width = if (isPlaying) 1.25.dp else 1.dp,
@@ -288,7 +287,7 @@ fun MiniPlayerBar(
                 .graphicsLayer {
                     translationY = dragOffsetPx * 0.55f
                 }
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(3.dp))
                 .clickable(onClick = onExpand)
                 .testTag("mini_player_bar")
         ) {
@@ -309,7 +308,7 @@ fun MiniPlayerBar(
                     modifier = Modifier
                         .padding(top = 5.dp)
                         .size(width = 28.dp, height = 3.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(1.dp))
                         .background(
                             if (pullProgress >= 1f) {
                                 MaterialTheme.colorScheme.primary
@@ -326,13 +325,13 @@ fun MiniPlayerBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(2.dp),
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
                     ) {
                         AlbumArtworkImage(
                             albumArtPath = track.albumArtPath,
                             size = 50.dp,
-                            cornerRadius = 4.dp
+                            cornerRadius = 2.dp
                         )
                     }
                     Spacer(modifier = Modifier.width(10.dp))
@@ -352,7 +351,7 @@ fun MiniPlayerBar(
                             Box(
                                 modifier = Modifier
                                     .size(6.dp)
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(1.dp))
                                     .background(
                                         if (isPlaying) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -397,7 +396,7 @@ fun MiniPlayerBar(
                             .testTag("mini_queue_button")
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                            imageVector = Icons.AutoMirrored.Sharp.QueueMusic,
                             contentDescription = stringResource(R.string.cd_queue),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(21.dp)
@@ -412,14 +411,14 @@ fun MiniPlayerBar(
                     ) {
                         Surface(
                             onClick = onTogglePlayPause,
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(3.dp),
                             color = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    imageVector = if (isPlaying) Icons.Sharp.Pause else Icons.Sharp.PlayArrow,
                                     contentDescription = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -434,7 +433,7 @@ fun MiniPlayerBar(
                             .testTag("mini_next_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.SkipNext,
+                            imageVector = Icons.Sharp.SkipNext,
                             contentDescription = stringResource(R.string.cd_next),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(22.dp)

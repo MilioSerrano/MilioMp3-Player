@@ -25,23 +25,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.ImageSearch
-import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.automirrored.sharp.ArrowBack
+import androidx.compose.material.icons.sharp.AudioFile
+import androidx.compose.material.icons.sharp.Close
+import androidx.compose.material.icons.sharp.CreateNewFolder
+import androidx.compose.material.icons.sharp.DeleteSweep
+import androidx.compose.material.icons.sharp.Dns
+import androidx.compose.material.icons.sharp.Edit
+import androidx.compose.material.icons.sharp.FileDownload
+import androidx.compose.material.icons.sharp.FileUpload
+import androidx.compose.material.icons.sharp.Folder
+import androidx.compose.material.icons.sharp.ImageSearch
+import androidx.compose.material.icons.sharp.LinkOff
+import androidx.compose.material.icons.sharp.Palette
+import androidx.compose.material.icons.sharp.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -146,7 +145,7 @@ fun LibrarySettingsScreen(
                         .testTag("settings_back_button")
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = Icons.AutoMirrored.Sharp.ArrowBack,
                         contentDescription = stringResource(R.string.cd_close),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -173,7 +172,7 @@ fun LibrarySettingsScreen(
                 if (uiState.isDiscoveringInBackground) {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
                             modifier = Modifier
@@ -208,7 +207,7 @@ fun LibrarySettingsScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(3.dp)
-                                        .clip(RoundedCornerShape(50)),
+                                        .clip(RoundedCornerShape(1.dp)),
                                     color = MaterialTheme.colorScheme.primary,
                                     trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                                 )
@@ -220,7 +219,7 @@ fun LibrarySettingsScreen(
                 // Library Overview Stats
                 item {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
@@ -263,7 +262,7 @@ fun LibrarySettingsScreen(
                 item {
                     val activeHighlight = Color(uiState.highlightColorArgb)
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(
                             width = 0.75.dp,
@@ -282,7 +281,7 @@ fun LibrarySettingsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(2.dp))
                                     .clickable { isColorWheelExpanded = !isColorWheelExpanded }
                                     .padding(vertical = 2.dp)
                                     .testTag("settings_highlight_color_toggle"),
@@ -297,17 +296,17 @@ fun LibrarySettingsScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(34.dp)
-                                            .clip(CircleShape)
+                                            .clip(RoundedCornerShape(3.dp))
                                             .background(activeHighlight)
                                             .border(
                                                 width = 1.5.dp,
                                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                                                shape = CircleShape
+                                                shape = RoundedCornerShape(3.dp)
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Palette,
+                                            imageVector = Icons.Sharp.Palette,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier.size(18.dp)
@@ -327,7 +326,7 @@ fun LibrarySettingsScreen(
                                     }
                                 }
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(3.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                                 ) {
@@ -359,7 +358,7 @@ fun LibrarySettingsScreen(
                     val albumFavCount = uiState.favoriteAlbumKeys.size
                     val trackFavCount = uiState.favoriteTrackCount
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(
                             width = 0.75.dp,
@@ -384,7 +383,7 @@ fun LibrarySettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(34.dp)
-                                        .clip(CircleShape)
+                                        .clip(RoundedCornerShape(3.dp))
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -423,7 +422,7 @@ fun LibrarySettingsScreen(
 
                             OutlinedButton(
                                 onClick = onExportFavoritesBackup,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
@@ -432,7 +431,7 @@ fun LibrarySettingsScreen(
                                     .testTag("settings_export_favorites_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.FileUpload,
+                                    imageVector = Icons.Sharp.FileUpload,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
@@ -450,7 +449,7 @@ fun LibrarySettingsScreen(
 
                             OutlinedButton(
                                 onClick = onImportFavoritesBackup,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
@@ -459,7 +458,7 @@ fun LibrarySettingsScreen(
                                     .testTag("settings_import_favorites_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.FileDownload,
+                                    imageVector = Icons.Sharp.FileDownload,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -473,12 +472,13 @@ fun LibrarySettingsScreen(
                             if (hasBackupLink) {
                                 TextButton(
                                     onClick = onUnlinkFavoritesBackup,
+                                    shape = RoundedCornerShape(3.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("settings_unlink_favorites_backup_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.LinkOff,
+                                        imageVector = Icons.Sharp.LinkOff,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(16.dp)
@@ -498,7 +498,7 @@ fun LibrarySettingsScreen(
                 // Music Sources Actions
                 item {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
@@ -520,7 +520,7 @@ fun LibrarySettingsScreen(
                             Spacer(modifier = Modifier.height(2.dp))
                             Button(
                                 onClick = onConnectFolder,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -528,7 +528,7 @@ fun LibrarySettingsScreen(
                                     .testTag("settings_connect_folder_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.CreateNewFolder,
+                                    imageVector = Icons.Sharp.CreateNewFolder,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -543,7 +543,7 @@ fun LibrarySettingsScreen(
                                     editingNasConfig = null
                                     showNasDialog = true
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
@@ -552,7 +552,7 @@ fun LibrarySettingsScreen(
                                     .testTag("settings_connect_nas_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Dns,
+                                    imageVector = Icons.Sharp.Dns,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
@@ -565,7 +565,7 @@ fun LibrarySettingsScreen(
                             }
                             OutlinedButton(
                                 onClick = onImportFiles,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
@@ -574,7 +574,7 @@ fun LibrarySettingsScreen(
                                     .testTag("settings_import_files_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.AudioFile,
+                                    imageVector = Icons.Sharp.AudioFile,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -603,7 +603,7 @@ fun LibrarySettingsScreen(
                         key = { it }
                     ) { folderUri ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth()
@@ -615,7 +615,7 @@ fun LibrarySettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Folder,
+                                    imageVector = Icons.Sharp.Folder,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
@@ -636,7 +636,7 @@ fun LibrarySettingsScreen(
                                         .testTag("remove_folder_${folderUri.hashCode()}")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Close,
+                                        imageVector = Icons.Sharp.Close,
                                         contentDescription = "Remove folder",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
@@ -662,7 +662,7 @@ fun LibrarySettingsScreen(
                         key = { "nas_${it.id}" }
                     ) { repo ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
@@ -674,7 +674,7 @@ fun LibrarySettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Dns,
+                                    imageVector = Icons.Sharp.Dns,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
@@ -706,7 +706,7 @@ fun LibrarySettingsScreen(
                                         .testTag("edit_nas_${repo.id}")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Edit,
+                                        imageVector = Icons.Sharp.Edit,
                                         contentDescription = "Edit NAS repository",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
@@ -719,7 +719,7 @@ fun LibrarySettingsScreen(
                                         .testTag("remove_nas_${repo.id}")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Close,
+                                        imageVector = Icons.Sharp.Close,
                                         contentDescription = "Remove NAS repository",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
@@ -734,7 +734,7 @@ fun LibrarySettingsScreen(
                 if (uiState.hasAnyMusicSources) {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(3.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                             modifier = Modifier.fillMaxWidth()
@@ -753,7 +753,7 @@ fun LibrarySettingsScreen(
                                         onRescanAndRefreshCovers()
                                         onClose()
                                     },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(3.dp),
                                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     modifier = Modifier
@@ -762,7 +762,7 @@ fun LibrarySettingsScreen(
                                         .testTag("settings_rescan_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Refresh,
+                                        imageVector = Icons.Sharp.Refresh,
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -778,7 +778,7 @@ fun LibrarySettingsScreen(
                                         onRefreshArtistLogos()
                                         onClose()
                                     },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(3.dp),
                                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     modifier = Modifier
@@ -787,7 +787,7 @@ fun LibrarySettingsScreen(
                                         .testTag("settings_fetch_artist_logos_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.ImageSearch,
+                                        imageVector = Icons.Sharp.ImageSearch,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
@@ -801,12 +801,13 @@ fun LibrarySettingsScreen(
 
                                 TextButton(
                                     onClick = { showClearConfirmDialog = true },
+                                    shape = RoundedCornerShape(3.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("settings_clear_library_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.DeleteSweep,
+                                        imageVector = Icons.Sharp.DeleteSweep,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(18.dp)
@@ -839,13 +840,17 @@ fun LibrarySettingsScreen(
                         showClearConfirmDialog = false
                         onClearLibrary()
                         onClose()
-                    }
+                    },
+                    shape = RoundedCornerShape(3.dp)
                 ) {
                     Text("Clear", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearConfirmDialog = false }) {
+                TextButton(
+                    onClick = { showClearConfirmDialog = false },
+                    shape = RoundedCornerShape(3.dp)
+                ) {
                     Text("Cancel")
                 }
             }

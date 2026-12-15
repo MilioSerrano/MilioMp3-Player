@@ -19,14 +19,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.sharp.CheckCircle
+import androidx.compose.material.icons.sharp.Dns
+import androidx.compose.material.icons.sharp.ErrorOutline
+import androidx.compose.material.icons.sharp.Folder
+import androidx.compose.material.icons.sharp.Lock
+import androidx.compose.material.icons.sharp.Visibility
+import androidx.compose.material.icons.sharp.VisibilityOff
+import androidx.compose.material.icons.sharp.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -101,7 +101,7 @@ fun NasRepositoryDialog(
         onDismissRequest = { if (!isTesting) onDismiss() },
         icon = {
             Icon(
-                imageVector = Icons.Filled.Dns,
+                imageVector = Icons.Sharp.Dns,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary
             )
@@ -150,7 +150,7 @@ fun NasRepositoryDialog(
                         modifier = Modifier.padding(horizontal = 2.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.WarningAmber,
+                            imageVector = Icons.Sharp.WarningAmber,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.size(16.dp)
@@ -177,7 +177,7 @@ fun NasRepositoryDialog(
                         NasProtocol.entries.forEach { option ->
                             val selected = protocol == option
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(2.dp),
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
@@ -193,7 +193,7 @@ fun NasRepositoryDialog(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(2.dp))
                                     .clickable { protocol = option }
                                     .testTag("nas_protocol_${option.name.lowercase()}")
                             ) {
@@ -249,7 +249,7 @@ fun NasRepositoryDialog(
                             discoveredFolders.take(12).forEach { folder ->
                                 val isCurrent = NasMusicClient.normalizeRemotePath(remotePath) == folder
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(2.dp),
                                     color = if (isCurrent) {
                                         MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
                                     } else {
@@ -261,7 +261,7 @@ fun NasRepositoryDialog(
                                         else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
                                     ),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(2.dp))
                                         .clickable { remotePath = folder }
                                 ) {
                                     Row(
@@ -270,7 +270,7 @@ fun NasRepositoryDialog(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Folder,
+                                            imageVector = Icons.Sharp.Folder,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(14.dp)
@@ -323,9 +323,9 @@ fun NasRepositoryDialog(
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
                                 imageVector = if (passwordVisible) {
-                                    Icons.Filled.VisibilityOff
+                                    Icons.Sharp.VisibilityOff
                                 } else {
-                                    Icons.Filled.Visibility
+                                    Icons.Sharp.Visibility
                                 },
                                 contentDescription = if (passwordVisible) "Hide password" else "Show password"
                             )
@@ -388,7 +388,7 @@ fun NasRepositoryDialog(
                         }
                     },
                     enabled = !isTesting,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(3.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -404,7 +404,7 @@ fun NasRepositoryDialog(
                         Text("Testing connection…", style = MaterialTheme.typography.labelLarge)
                     } else {
                         Icon(
-                            imageVector = Icons.Filled.Lock,
+                            imageVector = Icons.Sharp.Lock,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -415,7 +415,7 @@ fun NasRepositoryDialog(
 
                 validationError?.let { errorMsg ->
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -425,7 +425,7 @@ fun NasRepositoryDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.ErrorOutline,
+                                imageVector = Icons.Sharp.ErrorOutline,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)
@@ -441,7 +441,7 @@ fun NasRepositoryDialog(
 
                 testResult?.let { result ->
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(3.dp),
                         color = if (result.success) {
                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                         } else {
@@ -460,7 +460,7 @@ fun NasRepositoryDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = if (result.success) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
+                                imageVector = if (result.success) Icons.Sharp.CheckCircle else Icons.Sharp.ErrorOutline,
                                 contentDescription = null,
                                 tint = if (result.success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)
@@ -503,6 +503,7 @@ fun NasRepositoryDialog(
                     onDismiss()
                 },
                 enabled = !isTesting,
+                shape = RoundedCornerShape(3.dp),
                 modifier = Modifier.testTag("nas_save_button")
             ) {
                 Text(if (isEditing) "Save & Rescan" else "Connect & Scan")
@@ -511,7 +512,8 @@ fun NasRepositoryDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                enabled = !isTesting
+                enabled = !isTesting,
+                shape = RoundedCornerShape(3.dp)
             ) {
                 Text("Cancel")
             }

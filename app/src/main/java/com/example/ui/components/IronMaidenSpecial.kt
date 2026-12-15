@@ -35,11 +35,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.sharp.Bolt
+import androidx.compose.material.icons.sharp.History
+import androidx.compose.material.icons.sharp.KeyboardArrowDown
+import androidx.compose.material.icons.sharp.KeyboardArrowUp
+import androidx.compose.material.icons.sharp.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -340,7 +340,7 @@ fun IronMaidenArtistHubBanner(
     }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(3.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             width = if (isFavorite) 1.5.dp else 1.dp,
@@ -348,7 +348,7 @@ fun IronMaidenArtistHubBanner(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(3.dp))
             .combinedClickable(
                 onClick = { shoutPulseCount++ },
                 onLongClick = onToggleFavorite?.let { toggleFav ->
@@ -379,7 +379,7 @@ fun IronMaidenArtistHubBanner(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .padding(vertical = 2.dp)
                         .testTag("iron_maiden_hub_logo_button"),
                     contentAlignment = Alignment.Center
@@ -422,7 +422,7 @@ fun IronMaidenArtistHubBanner(
 
                     Surface(
                         onClick = { shoutPulseCount++ },
-                        shape = RoundedCornerShape(7.dp),
+                        shape = RoundedCornerShape(2.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
                         modifier = Modifier.testTag("iron_maiden_up_the_irons_badge")
@@ -433,7 +433,7 @@ fun IronMaidenArtistHubBanner(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Bolt,
+                                imageVector = Icons.Sharp.Bolt,
                                 contentDescription = stringResource(R.string.cd_up_the_irons),
                                 tint = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier.size(13.dp)
@@ -458,7 +458,7 @@ fun IronMaidenArtistHubBanner(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(3.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -466,7 +466,7 @@ fun IronMaidenArtistHubBanner(
                             .testTag("iron_maiden_chronological_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.History,
+                            imageVector = Icons.Sharp.History,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -480,7 +480,7 @@ fun IronMaidenArtistHubBanner(
 
                     OutlinedButton(
                         onClick = onPlayEncoreSetlist,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(3.dp),
                         border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier
@@ -489,7 +489,7 @@ fun IronMaidenArtistHubBanner(
                             .testTag("iron_maiden_encore_setlist_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Shuffle,
+                            imageVector = Icons.Sharp.Shuffle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
@@ -524,7 +524,7 @@ fun IronMaidenNowPlayingPanel(
     var isExpanded by remember { mutableStateOf(true) }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(3.dp),
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f),
         border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.58f)),
         modifier = modifier
@@ -540,7 +540,7 @@ fun IronMaidenNowPlayingPanel(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .clickable { isExpanded = !isExpanded }
                     .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -552,7 +552,7 @@ fun IronMaidenNowPlayingPanel(
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Bolt,
+                        imageVector = Icons.Sharp.Bolt,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
@@ -568,9 +568,9 @@ fun IronMaidenNowPlayingPanel(
 
                 Icon(
                     imageVector = if (isExpanded) {
-                        Icons.Filled.KeyboardArrowUp
+                        Icons.Sharp.KeyboardArrowUp
                     } else {
-                        Icons.Filled.KeyboardArrowDown
+                        Icons.Sharp.KeyboardArrowDown
                     },
                     contentDescription = if (isExpanded) "Collapse Eddie's Vault" else "Expand Eddie's Vault",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -590,7 +590,7 @@ fun IronMaidenNowPlayingPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(2.dp),
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                             border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                         ) {
@@ -604,7 +604,7 @@ fun IronMaidenNowPlayingPanel(
 
                         Surface(
                             onClick = onTriggerStagePulse,
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(2.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
                             modifier = Modifier.testTag("now_playing_up_the_irons_button")
@@ -615,7 +615,7 @@ fun IronMaidenNowPlayingPanel(
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Bolt,
+                                    imageVector = Icons.Sharp.Bolt,
                                     contentDescription = stringResource(R.string.cd_up_the_irons),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(12.dp)
