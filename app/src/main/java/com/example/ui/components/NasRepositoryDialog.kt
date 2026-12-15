@@ -120,7 +120,7 @@ fun NasRepositoryDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Enter your Synology DDNS URL or dynamic IP (e.g. https://myname.synology.me:5001) and credentials. Passwords are encrypted on-device.",
+                    text = "Enter your Synology QuickConnect ID (e.g. mynas), DDNS URL, or LAN IP and credentials. Passwords are encrypted on-device.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -131,8 +131,8 @@ fun NasRepositoryDialog(
                         serverUrl = it
                         validationError = null
                     },
-                    label = { Text("Server URL / Dynamic IP") },
-                    placeholder = { Text("https://myname.synology.me:5001") },
+                    label = { Text("QuickConnect ID, DDNS URL, or IP") },
+                    placeholder = { Text("mynas or https://name.synology.me:5001") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,

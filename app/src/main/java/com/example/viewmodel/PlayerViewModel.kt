@@ -1297,8 +1297,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         password: String,
         protocol: NasProtocol
     ) {
-        val normalizedUrl = NasMusicClient.normalizeAndValidateServerUrl(serverUrl).getOrElse { err ->
-            postMessage(err.message ?: "Invalid NAS server URL")
+        val formattedUrl = NasMusicClient.formatServerUrlForStorage(serverUrl).getOrElse { err ->
+            postMessage(err.message ?: "Invalid NAS server address")
             return
         }
         val cleanPath = NasMusicClient.normalizeRemotePath(remotePath)
@@ -1308,18 +1308,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val repoId = existingRepoId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString().take(8)
-        val cleanName = name.trim().ifBlank { normalizedUrl.host }
-        val formattedUrl = buildString {
-            append(normalizedUrl.scheme)
-            append("://")
-            append(normalizedUrl.host)
-            val isDefaultPort = (normalizedUrl.scheme == "https" && normalizedUrl.port == 443) ||
-                (normalizedUrl.scheme == "http" && normalizedUrl.port == 80)
-            if (!isDefaultPort) {
-                append(":")
-                append(normalizedUrl.port)
-            }
-        }
+        val cleanName = name.trim().ifBlank { NasMusicClient.defaultDisplayName(serverUrl) }
         val config = NasRepositoryConfig(
             id = repoId,
             name = cleanName,

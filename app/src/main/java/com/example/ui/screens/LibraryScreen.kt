@@ -1405,248 +1405,328 @@ fun LibraryScreen(
                                 uiState.selectedArtistFilter != null -> artistContentListState
                                 else -> tracksListState
                             }
-                            LazyColumn(
-                                state = activeListState,
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(1f),
-                                contentPadding = PaddingValues(top = 4.dp, bottom = listBottomPadding),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .weight(1f)
                             ) {
-                                if (forceAlbumTrackList && tracks.isNotEmpty()) {
-                                    item(key = "selected_album_header") {
-                                        val albumName = uiState.selectedAlbumFilter.orEmpty()
-                                        val isAlbumFav = uiState.isFavoriteAlbum(albumName)
-                                        val albumArtist = uiState.selectedArtistFilter
-                                            ?: tracks.firstOrNull()?.artist.orEmpty()
-                                        val albumYear = tracks.map { it.year }.filter { it > 0 }.minOrNull() ?: 0
-                                        val totalMs = tracks.sumOf { it.durationMs }
-                                        val albumArt = tracks.firstNotNullOfOrNull { it.albumArtPath }
-                                        val artistLogo = resolveArtistLogoPath(albumArtist, uiState.artistLogoPaths)
-                                        val haptic = LocalHapticFeedback.current
+                                if (tracks.isNotEmpty() && !forceAlbumTrackList) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 2.dp, bottom = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
                                         Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = MaterialTheme.colorScheme.surfaceContainer,
-                                            border = BorderStroke(
-                                                width = if (isAlbumFav) 1.25.dp else 0.75.dp,
-                                                color = if (isAlbumFav) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
-                                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                                            ),
+                                            shape = RoundedCornerShape(7.dp),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(bottom = 2.dp)
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .combinedClickable(
-                                                    onClick = {},
-                                                    onLongClick = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                        onToggleFavoriteAlbum(albumName)
-                                                    }
-                                                )
-                                                .testTag("selected_album_header_card")
+                                                .weight(1f)
+                                                .defaultMinSize(minHeight = 28.dp)
+                                                .clip(RoundedCornerShape(7.dp))
+                                                .clickable { onPlayTrack(tracks.first(), tracks) }
+                                                .testTag("play_all_tracks_button")
                                         ) {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                AlbumArtworkImage(
-                                                    albumArtPath = albumArt,
-                                                    size = 92.dp,
-                                                    cornerRadius = 10.dp
+                                                Icon(
+                                                    imageVector = Icons.Filled.PlayArrow,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(13.dp)
                                                 )
-                                                Column(
-                                                    modifier = Modifier.weight(1f),
-                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                                ) {
-                                                    Text(
-                                                        text = albumName,
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        color = if (isAlbumFav) {
-                                                            MaterialTheme.colorScheme.primary
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurface
-                                                        },
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis
+                                                Spacer(modifier = Modifier.width(3.dp))
+                                                Text(
+                                                    text = "Play All",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(7.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainer,
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .defaultMinSize(minHeight = 28.dp)
+                                                .clip(RoundedCornerShape(7.dp))
+                                                .clickable {
+                                                    val shuffled = tracks.shuffled()
+                                                    onPlayTrack(shuffled.first(), shuffled)
+                                                }
+                                                .testTag("shuffle_all_tracks_button")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Shuffle,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(3.dp))
+                                                Text(
+                                                    text = "Shuffle",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                LazyColumn(
+                                    state = activeListState,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    contentPadding = PaddingValues(top = 0.dp, bottom = listBottomPadding),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (forceAlbumTrackList && tracks.isNotEmpty()) {
+                                        item(key = "selected_album_header") {
+                                            val albumName = uiState.selectedAlbumFilter.orEmpty()
+                                            val isAlbumFav = uiState.isFavoriteAlbum(albumName)
+                                            val albumArtist = uiState.selectedArtistFilter
+                                                ?: tracks.firstOrNull()?.artist.orEmpty()
+                                            val albumYear = tracks.map { it.year }.filter { it > 0 }.minOrNull() ?: 0
+                                            val totalMs = tracks.sumOf { it.durationMs }
+                                            val albumArt = tracks.firstNotNullOfOrNull { it.albumArtPath }
+                                            val artistLogo = resolveArtistLogoPath(albumArtist, uiState.artistLogoPaths)
+                                            val haptic = LocalHapticFeedback.current
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                                border = BorderStroke(
+                                                    width = if (isAlbumFav) 1.25.dp else 0.75.dp,
+                                                    color = if (isAlbumFav) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+                                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(bottom = 2.dp)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .combinedClickable(
+                                                        onClick = {},
+                                                        onLongClick = {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            onToggleFavoriteAlbum(albumName)
+                                                        }
                                                     )
-                                                    if (albumArtist.isNotBlank()) {
-                                                        ArtistWordmarkOrTitle(
-                                                            artistName = albumArtist,
-                                                            logoPath = artistLogo,
-                                                            logoHeight = 28.dp,
-                                                            maxLogoWidth = 220.dp,
-                                                            textStyle = MaterialTheme.typography.labelMedium,
-                                                            textColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    .testTag("selected_album_header_card")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    AlbumArtworkImage(
+                                                        albumArtPath = albumArt,
+                                                        size = 92.dp,
+                                                        cornerRadius = 10.dp
+                                                    )
+                                                    Column(
+                                                        modifier = Modifier.weight(1f),
+                                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = albumName,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            color = if (isAlbumFav) {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurface
+                                                            },
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        if (albumArtist.isNotBlank()) {
+                                                            ArtistWordmarkOrTitle(
+                                                                artistName = albumArtist,
+                                                                logoPath = artistLogo,
+                                                                logoHeight = 28.dp,
+                                                                maxLogoWidth = 220.dp,
+                                                                textStyle = MaterialTheme.typography.labelMedium,
+                                                                textColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                        val meta = buildString {
+                                                            if (albumYear > 0) {
+                                                                append(albumYear)
+                                                                append(" · ")
+                                                            }
+                                                            append("${tracks.size} ${if (tracks.size == 1) "track" else "tracks"}")
+                                                            if (totalMs > 0L) {
+                                                                append(" · ")
+                                                                append(formatDurationMs(totalMs))
+                                                            }
+                                                        }
+                                                        Text(
+                                                            text = meta,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
-                                                    val meta = buildString {
-                                                        if (albumYear > 0) {
-                                                            append(albumYear)
-                                                            append(" · ")
-                                                        }
-                                                        append("${tracks.size} ${if (tracks.size == 1) "track" else "tracks"}")
-                                                        if (totalMs > 0L) {
-                                                            append(" · ")
-                                                            append(formatDurationMs(totalMs))
-                                                        }
+                                                }
+                                            }
+                                        }
+                                        item(key = "quick_actions_row") {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(bottom = 1.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(7.dp),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .defaultMinSize(minHeight = 28.dp)
+                                                        .clip(RoundedCornerShape(7.dp))
+                                                        .clickable { onPlayTrack(tracks.first(), tracks) }
+                                                        .testTag("play_all_tracks_button")
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                                        horizontalArrangement = Arrangement.Center,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Filled.PlayArrow,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                        Spacer(modifier = Modifier.width(3.dp))
+                                                        Text(
+                                                            text = "Play All",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            maxLines = 1
+                                                        )
                                                     }
-                                                    Text(
-                                                        text = meta,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(7.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .defaultMinSize(minHeight = 28.dp)
+                                                        .clip(RoundedCornerShape(7.dp))
+                                                        .clickable {
+                                                            val shuffled = tracks.shuffled()
+                                                            onPlayTrack(shuffled.first(), shuffled)
+                                                        }
+                                                        .testTag("shuffle_all_tracks_button")
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                                        horizontalArrangement = Arrangement.Center,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Filled.Shuffle,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                        Spacer(modifier = Modifier.width(3.dp))
+                                                        Text(
+                                                            text = "Shuffle",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            maxLines = 1
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                                if (tracks.isNotEmpty()) {
-                                    item(key = "quick_actions_row") {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(bottom = 1.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(7.dp),
-                                                color = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .defaultMinSize(minHeight = 28.dp)
-                                                    .clip(RoundedCornerShape(7.dp))
-                                                    .clickable { onPlayTrack(tracks.first(), tracks) }
-                                                    .testTag("play_all_tracks_button")
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                                                    horizontalArrangement = Arrangement.Center,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.PlayArrow,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(3.dp))
-                                                    Text(
-                                                        text = "Play All",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                            Surface(
-                                                shape = RoundedCornerShape(7.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .defaultMinSize(minHeight = 28.dp)
-                                                    .clip(RoundedCornerShape(7.dp))
-                                                    .clickable {
-                                                        val shuffled = tracks.shuffled()
-                                                        onPlayTrack(shuffled.first(), shuffled)
-                                                    }
-                                                    .testTag("shuffle_all_tracks_button")
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                                                    horizontalArrangement = Arrangement.Center,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.Shuffle,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(3.dp))
-                                                    Text(
-                                                        text = "Shuffle",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
 
-                                if (tracks.isEmpty()) {
-                                    item(key = "no_search_matches") {
-                                        LibraryEmptyFilterCard(
-                                            title = emptyFavTitle,
-                                            subtitle = emptyFavSubtitle,
-                                            onClearFilter = clearFavAction
-                                        )
-                                    }
-                                } else if (showArtistAlbumGroups) {
-                                    items(
-                                        items = albumSections,
-                                        key = { "artist_album_section_${it.albumName}" }
-                                    ) { section ->
-                                        val isExpanded = uiState.searchQuery.isNotBlank() ||
-                                            section.albumName in expandedArtistAlbums
-                                        ExpandableArtistAlbumCard(
-                                            section = section,
-                                            isExpanded = isExpanded,
-                                            isFavoriteAlbum = uiState.isFavoriteAlbum(section.albumName),
-                                            onToggleFavoriteAlbum = { onToggleFavoriteAlbum(section.albumName) },
-                                            isFavoriteTrack = uiState::isFavoriteTrack,
-                                            onToggleFavoriteTrack = onToggleFavoriteTrack,
-                                            currentTrackId = uiState.currentTrack?.id,
-                                            isTransportPlaying = uiState.transportState == TransportState.PLAYING,
-                                            onToggleExpand = {
-                                                expandedArtistAlbums = if (section.albumName in expandedArtistAlbums) {
-                                                    expandedArtistAlbums - section.albumName
-                                                } else {
-                                                    expandedArtistAlbums + section.albumName
-                                                }
-                                            },
-                                            onPlayAlbum = {
-                                                section.tracks.firstOrNull()?.let { first ->
-                                                    onPlayTrack(first, section.tracks)
-                                                }
-                                            },
-                                            onShuffleAlbum = {
-                                                val shuffled = section.tracks.shuffled()
-                                                shuffled.firstOrNull()?.let { first ->
-                                                    onPlayTrack(first, shuffled)
-                                                }
-                                            },
-                                            onPlayTrack = { track -> onPlayTrack(track, tracks) },
-                                            onPlayNext = { track -> onAddToQueue(track, true) },
-                                            onAddToQueue = { track -> onAddToQueue(track, false) },
-                                            onAddToPlaylist = { track -> pickingPlaylistForTrack = track }
-                                        )
-                                    }
-                                } else {
-                                    items(items = tracks, key = { it.id }) { track ->
-                                        val isCurrent = uiState.currentTrack?.id == track.id
-                                        val isPlayingThis = isCurrent && uiState.transportState == TransportState.PLAYING
-                                        TrackListCard(
-                                            track = track,
-                                            isCurrent = isCurrent,
-                                            isPlaying = isPlayingThis,
-                                            isFavorite = uiState.isFavoriteTrack(track.id),
-                                            onToggleFavorite = { onToggleFavoriteTrack(track.id) },
-                                            onPlay = { onPlayTrack(track, tracks) },
-                                            onPlayNext = { onAddToQueue(track, true) },
-                                            onAddToQueue = { onAddToQueue(track, false) },
-                                            onAddToPlaylist = { pickingPlaylistForTrack = track }
-                                        )
+                                    if (tracks.isEmpty()) {
+                                        item(key = "no_search_matches") {
+                                            LibraryEmptyFilterCard(
+                                                title = emptyFavTitle,
+                                                subtitle = emptyFavSubtitle,
+                                                onClearFilter = clearFavAction
+                                            )
+                                        }
+                                    } else if (showArtistAlbumGroups) {
+                                        items(
+                                            items = albumSections,
+                                            key = { "artist_album_section_${it.albumName}" }
+                                        ) { section ->
+                                            val isExpanded = uiState.searchQuery.isNotBlank() ||
+                                                section.albumName in expandedArtistAlbums
+                                            ExpandableArtistAlbumCard(
+                                                section = section,
+                                                isExpanded = isExpanded,
+                                                isFavoriteAlbum = uiState.isFavoriteAlbum(section.albumName),
+                                                onToggleFavoriteAlbum = { onToggleFavoriteAlbum(section.albumName) },
+                                                isFavoriteTrack = uiState::isFavoriteTrack,
+                                                onToggleFavoriteTrack = onToggleFavoriteTrack,
+                                                currentTrackId = uiState.currentTrack?.id,
+                                                isTransportPlaying = uiState.transportState == TransportState.PLAYING,
+                                                onToggleExpand = {
+                                                    expandedArtistAlbums = if (section.albumName in expandedArtistAlbums) {
+                                                        expandedArtistAlbums - section.albumName
+                                                    } else {
+                                                        expandedArtistAlbums + section.albumName
+                                                    }
+                                                },
+                                                onPlayAlbum = {
+                                                    section.tracks.firstOrNull()?.let { first ->
+                                                        onPlayTrack(first, section.tracks)
+                                                    }
+                                                },
+                                                onShuffleAlbum = {
+                                                    val shuffled = section.tracks.shuffled()
+                                                    shuffled.firstOrNull()?.let { first ->
+                                                        onPlayTrack(first, shuffled)
+                                                    }
+                                                },
+                                                onPlayTrack = { track -> onPlayTrack(track, tracks) },
+                                                onPlayNext = { track -> onAddToQueue(track, true) },
+                                                onAddToQueue = { track -> onAddToQueue(track, false) },
+                                                onAddToPlaylist = { track -> pickingPlaylistForTrack = track }
+                                            )
+                                        }
+                                    } else {
+                                        items(items = tracks, key = { it.id }) { track ->
+                                            val isCurrent = uiState.currentTrack?.id == track.id
+                                            val isPlayingThis = isCurrent && uiState.transportState == TransportState.PLAYING
+                                            TrackListCard(
+                                                track = track,
+                                                isCurrent = isCurrent,
+                                                isPlaying = isPlayingThis,
+                                                isFavorite = uiState.isFavoriteTrack(track.id),
+                                                onToggleFavorite = { onToggleFavoriteTrack(track.id) },
+                                                onPlay = { onPlayTrack(track, tracks) },
+                                                onPlayNext = { onAddToQueue(track, true) },
+                                                onAddToQueue = { onAddToQueue(track, false) },
+                                                onAddToPlaylist = { pickingPlaylistForTrack = track }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2275,50 +2355,52 @@ private fun GroupedCollectionList(
         return
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(top = 2.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(if (isArtist) 3.dp else 5.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         if (groups.isNotEmpty()) {
-            item(key = "group_shuffle_all_row") {
-                Surface(
-                    shape = RoundedCornerShape(7.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+            Surface(
+                shape = RoundedCornerShape(7.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp, bottom = 6.dp)
+                    .defaultMinSize(minHeight = 28.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .clickable(onClick = onShuffleAll)
+                    .testTag(if (isArtist) "shuffle_all_artists_button" else "shuffle_all_albums_button")
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 1.dp)
-                        .defaultMinSize(minHeight = 28.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .clickable(onClick = onShuffleAll)
-                        .testTag(if (isArtist) "shuffle_all_artists_button" else "shuffle_all_albums_button")
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Shuffle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (isArtist) "Shuffle All Artists" else "Shuffle All Albums",
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Filled.Shuffle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (isArtist) "Shuffle All Artists" else "Shuffle All Albums",
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
+                    )
                 }
             }
         }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(top = 0.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isArtist) 3.dp else 5.dp)
+        ) {
 
         items(items = groups, key = { it.first }) { (name, groupTracks) ->
             val coverArt = groupTracks.firstNotNullOfOrNull { it.albumArtPath }
@@ -2475,6 +2557,7 @@ private fun GroupedCollectionList(
                     }
                 }
             }
+        }
         }
     }
 }

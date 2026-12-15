@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -62,13 +63,6 @@ data class NasScanOutcome(
     val errorMessage: String? = null
 )
 
-private data class SynologyEndpoints(
-    val authPath: String = "auth.cgi",
-    val authVersion: Int = 3,
-    val listPath: String = "entry.cgi",
-    val downloadPath: String = "entry.cgi"
-)
-
 private data class SynologySession(
     val baseUrl: String,
     val username: String,
@@ -121,7 +115,11 @@ class NasMusicClient(
         .followSslRedirects(true)
         .build()
 
+    private val userAgent = "MilioP3Player/1.0"
+    private val endpointResolver = SynologyEndpointResolver(httpClient, userAgent)
     private val dsmSessions = ConcurrentHashMap<String, SynologySession>()
+    private val resolvedDsmEndpoints = ConcurrentHashMap<String, ResolvedDsmEndpoint>()
+    private val resolvedWebDavUrls = ConcurrentHashMap<String, HttpUrl>()
     private val resolvedProtocols = ConcurrentHashMap<String, NasProtocol>()
     private val registeredConfigs = ConcurrentHashMap<String, NasRepositoryConfig>()
 
@@ -129,7 +127,6 @@ class NasMusicClient(
     private val supportedImageExtensions = setOf("jpg", "jpeg", "png", "webp")
     private val preferredCoverNames = setOf("cover", "folder", "front", "album", "albumart", "artwork")
     private val artistLogoFileNames = setOf("logo", "artist_logo", "band_logo", "artist-logo", "band-logo")
-    private val userAgent = "MilioP3Player/1.0"
     private val maxScanDepth = 10
     private val maxConcurrentFolders = 6
 
@@ -139,6 +136,8 @@ class NasMusicClient(
             if (id !in activeIds) {
                 registeredConfigs.remove(id)
                 dsmSessions.remove(id)
+                resolvedDsmEndpoints.remove(id)
+                resolvedWebDavUrls.remove(id)
                 resolvedProtocols.remove(id)
             }
         }
@@ -151,6 +150,8 @@ class NasMusicClient(
                     )
             ) {
                 dsmSessions.remove(repo.id)
+                resolvedDsmEndpoints.remove(repo.id)
+                resolvedWebDavUrls.remove(repo.id)
                 resolvedProtocols.remove(repo.id)
             }
         }
@@ -158,6 +159,8 @@ class NasMusicClient(
 
     fun invalidateSession(repoId: String) {
         dsmSessions.remove(repoId)
+        resolvedDsmEndpoints.remove(repoId)
+        resolvedWebDavUrls.remove(repoId)
         resolvedProtocols.remove(repoId)
     }
 
@@ -168,10 +171,10 @@ class NasMusicClient(
         password: String,
         protocol: NasProtocol
     ): NasConnectionTestResult = withContext(Dispatchers.IO) {
-        val parsedUrl = normalizeAndValidateServerUrl(rawServerUrl).getOrElse { err ->
+        normalizeAndValidateServerUrl(rawServerUrl).getOrElse { err ->
             return@withContext NasConnectionTestResult(
                 success = false,
-                message = err.message ?: "Enter a valid HTTP or HTTPS server URL."
+                message = err.message ?: "Enter a valid QuickConnect ID, DDNS URL, or LAN IP."
             )
         }
         val cleanPath = normalizeRemotePath(rawRemotePath)
@@ -183,25 +186,34 @@ class NasMusicClient(
             )
         }
 
-        val baseUrlStr = buildBaseUrlString(parsedUrl)
+        val isQuickConnect = SynologyEndpointResolver.extractQuickConnectQuery(rawServerUrl) != null
 
         try {
             when (protocol) {
-                NasProtocol.SYNOLOGY_DSM -> testSynologyDsm(baseUrlStr, cleanPath, cleanUser, password)
-                NasProtocol.WEBDAV -> testWebDav(parsedUrl, cleanPath, cleanUser, password)
+                NasProtocol.SYNOLOGY_DSM -> testSynologyDsm(rawServerUrl, cleanPath, cleanUser, password)
+                NasProtocol.WEBDAV -> {
+                    if (isQuickConnect && !SynologyEndpointResolver.isSingleLabelHostInput(rawServerUrl)) {
+                        NasConnectionTestResult(
+                            success = false,
+                            message = "Synology QuickConnect uses DSM File Station. Switch protocol to Auto or Synology DSM."
+                        )
+                    } else {
+                        testWebDavCandidates(rawServerUrl, cleanPath, cleanUser, password)
+                    }
+                }
                 NasProtocol.AUTO -> {
-                    val dsmResult = testSynologyDsm(baseUrlStr, cleanPath, cleanUser, password)
+                    val dsmResult = testSynologyDsm(rawServerUrl, cleanPath, cleanUser, password)
                     if (dsmResult.success) {
                         dsmResult
-                    } else if (dsmResult.detectedProtocol == NasProtocol.SYNOLOGY_DSM) {
-                        // Server IS a Synology DSM API, so return the specific auth/path error
+                    } else if (dsmResult.detectedProtocol == NasProtocol.SYNOLOGY_DSM || isQuickConnect) {
+                        // Server IS a Synology DSM API or QuickConnect ID — return its specific error directly
                         dsmResult
                     } else {
-                        val davResult = testWebDav(parsedUrl, cleanPath, cleanUser, password)
+                        val davResult = testWebDavCandidates(rawServerUrl, cleanPath, cleanUser, password)
                         if (davResult.success) davResult else {
                             NasConnectionTestResult(
                                 success = false,
-                                message = "Could not connect via Synology DSM or WebDAV. ${davResult.message}"
+                                message = "Could not connect via Synology DSM or WebDAV. ${dsmResult.message}"
                             )
                         }
                     }
@@ -210,17 +222,17 @@ class NasMusicClient(
         } catch (e: UnknownHostException) {
             NasConnectionTestResult(
                 success = false,
-                message = "Host not found. Check your dynamic DNS URL or internet connection."
+                message = "Host not found. Check your QuickConnect ID, DDNS URL, or internet connection."
             )
         } catch (e: SocketTimeoutException) {
             NasConnectionTestResult(
                 success = false,
-                message = "Connection timed out. Verify your port forwarding and NAS firewall."
+                message = "Connection timed out. Verify your NAS is online, QuickConnect is enabled, or check port forwarding."
             )
         } catch (e: SSLException) {
             NasConnectionTestResult(
                 success = false,
-                message = "SSL certificate could not be verified. Use a trusted HTTPS certificate (e.g., Let's Encrypt on synology.me) or HTTP on LAN."
+                message = "SSL certificate could not be verified. Use QuickConnect, a trusted HTTPS certificate (e.g., Let's Encrypt on synology.me), or HTTP on LAN."
             )
         } catch (e: Exception) {
             NasConnectionTestResult(
@@ -238,22 +250,22 @@ class NasMusicClient(
     ): NasScanOutcome = withContext(Dispatchers.IO) {
         registeredConfigs[repo.id] = repo
         val password = credentialStore.getPassword(repo.id).orEmpty()
-        val parsedUrl = normalizeAndValidateServerUrl(repo.serverUrl).getOrElse { err ->
+        normalizeAndValidateServerUrl(repo.serverUrl).getOrElse { err ->
             return@withContext NasScanOutcome(errorMessage = err.message ?: "Invalid NAS URL.")
         }
         val (effectiveProtocol, protocolError) = try {
-            resolveEffectiveProtocolWithError(repo, parsedUrl, password)
+            resolveEffectiveProtocolWithError(repo, password)
         } catch (e: UnknownHostException) {
             return@withContext NasScanOutcome(
-                errorMessage = "Could not resolve ${repo.name}. Check your dynamic DNS URL or internet connection."
+                errorMessage = "Could not resolve ${repo.name}. Check your QuickConnect ID, DDNS URL, or internet connection."
             )
         } catch (e: SocketTimeoutException) {
             return@withContext NasScanOutcome(
-                errorMessage = "Connection to ${repo.name} timed out. Check your port forwarding and firewall."
+                errorMessage = "Connection to ${repo.name} timed out. Check your NAS connection or QuickConnect status."
             )
         } catch (e: SSLException) {
             return@withContext NasScanOutcome(
-                errorMessage = "SSL certificate error on ${repo.name}. Use a trusted HTTPS certificate or HTTP on LAN."
+                errorMessage = "SSL certificate error on ${repo.name}. Use QuickConnect, a trusted HTTPS certificate, or HTTP on LAN."
             )
         } catch (e: Exception) {
             return@withContext NasScanOutcome(
@@ -274,8 +286,7 @@ class NasMusicClient(
 
         when (effectiveProtocol) {
             NasProtocol.SYNOLOGY_DSM -> {
-                val baseUrl = buildBaseUrlString(parsedUrl)
-                val (session, loginErr) = getOrLoginDsmSessionWithError(repo, baseUrl, password)
+                val (session, loginErr) = getOrLoginDsmSessionWithError(repo, password)
                 if (session == null) {
                     return@withContext NasScanOutcome(
                         errorMessage = loginErr ?: "Synology DSM login failed for ${repo.name}."
@@ -339,10 +350,14 @@ class NasMusicClient(
             }
 
             NasProtocol.WEBDAV -> {
+                val webDavBaseUrl = resolveWebDavBaseUrl(repo, password)
+                    ?: return@withContext NasScanOutcome(
+                        errorMessage = "Could not connect to WebDAV server for ${repo.name}."
+                    )
                 val rootName = startPath.trim('/').substringAfterLast('/', "")
                 walkWebDavDirectory(
                     repo = repo,
-                    baseUrl = parsedUrl,
+                    baseUrl = webDavBaseUrl,
                     password = password,
                     dirPath = startPath,
                     folderStack = if (rootName.isNotBlank()) listOf(rootName) else emptyList(),
@@ -374,13 +389,13 @@ class NasMusicClient(
         val found = LinkedHashMap<String, Uri>()
         registeredConfigs[repo.id] = repo
         val password = credentialStore.getPassword(repo.id).orEmpty()
-        val parsedUrl = normalizeAndValidateServerUrl(repo.serverUrl).getOrNull() ?: return@withContext found
-        val effectiveProtocol = resolveEffectiveProtocol(repo, parsedUrl, password) ?: return@withContext found
+        normalizeAndValidateServerUrl(repo.serverUrl).getOrNull() ?: return@withContext found
+        val effectiveProtocol = resolveEffectiveProtocol(repo, password) ?: return@withContext found
         val startPath = normalizeRemotePath(repo.remotePath)
 
         when (effectiveProtocol) {
             NasProtocol.SYNOLOGY_DSM -> {
-                val session = getOrLoginDsmSession(repo, buildBaseUrlString(parsedUrl), password)
+                val session = getOrLoginDsmSession(repo, password)
                     ?: return@withContext found
                 val roots = if (startPath == "/") {
                     val shares = listDsmShares(session)
@@ -405,10 +420,11 @@ class NasMusicClient(
             }
 
             NasProtocol.WEBDAV -> {
+                val webDavBaseUrl = resolveWebDavBaseUrl(repo, password) ?: return@withContext found
                 val rootName = startPath.trim('/').substringAfterLast('/', "").ifBlank { null }
                 walkWebDavLogosOnly(
                     repo = repo,
-                    baseUrl = parsedUrl,
+                    baseUrl = webDavBaseUrl,
                     password = password,
                     dirPath = startPath,
                     currentFolderName = rootName,
@@ -431,12 +447,12 @@ class NasMusicClient(
         val (repoId, remotePath) = parseNasUri(nasUri) ?: return@withContext null
         val repo = registeredConfigs[repoId] ?: return@withContext null
         val password = credentialStore.getPassword(repoId).orEmpty()
-        val parsedUrl = normalizeAndValidateServerUrl(repo.serverUrl).getOrNull() ?: return@withContext null
-        val effectiveProtocol = resolveEffectiveProtocol(repo, parsedUrl, password) ?: return@withContext null
+        normalizeAndValidateServerUrl(repo.serverUrl).getOrNull() ?: return@withContext null
+        val effectiveProtocol = resolveEffectiveProtocol(repo, password) ?: return@withContext null
 
         when (effectiveProtocol) {
             NasProtocol.SYNOLOGY_DSM -> {
-                val session = getOrLoginDsmSession(repo, buildBaseUrlString(parsedUrl), password)
+                val session = getOrLoginDsmSession(repo, password)
                     ?: return@withContext null
                 val downloadUrl = buildDsmDownloadUrl(session, remotePath) ?: return@withContext null
                 val headers = LinkedHashMap<String, String>().apply {
@@ -453,7 +469,8 @@ class NasMusicClient(
             }
 
             NasProtocol.WEBDAV -> {
-                val fileUrl = buildWebDavUrl(parsedUrl, remotePath) ?: return@withContext null
+                val webDavBaseUrl = resolveWebDavBaseUrl(repo, password) ?: return@withContext null
+                val fileUrl = buildWebDavUrl(webDavBaseUrl, remotePath) ?: return@withContext null
                 NasPlaybackSource(
                     streamUri = Uri.parse(fileUrl.toString()),
                     headers = mapOf(
@@ -480,12 +497,15 @@ class NasMusicClient(
         val (repoId, remotePath) = parseNasUri(nasUri) ?: return null
         val repo = registeredConfigs[repoId] ?: return null
         val password = credentialStore.getPassword(repoId).orEmpty()
-        val parsedUrl = normalizeAndValidateServerUrl(repo.serverUrl).getOrNull() ?: return null
-        val effectiveProtocol = resolveEffectiveProtocolSync(repo, parsedUrl, password) ?: return null
+        normalizeAndValidateServerUrl(repo.serverUrl).getOrNull() ?: return null
+        val effectiveProtocol = resolveEffectiveProtocolSync(repo, password) ?: return null
 
         return when (effectiveProtocol) {
-            NasProtocol.SYNOLOGY_DSM -> fetchDsmBytes(repo, buildBaseUrlString(parsedUrl), password, remotePath, maxBytes)
-            NasProtocol.WEBDAV -> fetchWebDavBytes(repo, parsedUrl, password, remotePath, maxBytes)
+            NasProtocol.SYNOLOGY_DSM -> fetchDsmBytes(repo, password, remotePath, maxBytes)
+            NasProtocol.WEBDAV -> {
+                val webDavBaseUrl = resolveWebDavBaseUrlSync(repo, password) ?: return null
+                fetchWebDavBytes(repo, webDavBaseUrl, password, remotePath, maxBytes)
+            }
             NasProtocol.AUTO -> null
         }
     }
@@ -494,18 +514,22 @@ class NasMusicClient(
     // Synology DSM File Station Implementation
     // -------------------------------------------------------------------------
 
-    private fun testSynologyDsm(
-        baseUrl: String,
+    private suspend fun testSynologyDsm(
+        rawServerUrl: String,
         remotePath: String,
         username: String,
         password: String
     ): NasConnectionTestResult {
-        val endpoints = queryDsmEndpoints(baseUrl)
+        val probe = endpointResolver.resolveDsmEndpoint(rawServerUrl)
+        val resolved = probe.resolved
             ?: return NasConnectionTestResult(
                 success = false,
-                message = "Synology DSM File Station API was not found at this URL."
+                message = probe.errorMessage
+                    ?: "Synology DSM File Station API was not reachable at $rawServerUrl."
             )
 
+        val baseUrl = resolved.baseUrl
+        val endpoints = resolved.endpoints
         val loginOutcome = loginDsm(baseUrl, endpoints, username, password)
         val sid = loginOutcome.sid
         if (sid.isNullOrBlank()) {
@@ -539,10 +563,11 @@ class NasMusicClient(
             }
         }
 
+        val viaLabel = if (resolved.viaQuickConnect) " via QuickConnect" else ""
         val summary = if (sharePaths.isNotEmpty()) {
-            "Connected to Synology DSM (${sharePaths.size} shared ${if (sharePaths.size == 1) "folder" else "folders"} available)."
+            "Connected to Synology DSM$viaLabel (${sharePaths.size} shared ${if (sharePaths.size == 1) "folder" else "folders"} available)."
         } else {
-            "Connected to Synology DSM."
+            "Connected to Synology DSM$viaLabel."
         }
         return NasConnectionTestResult(
             success = true,
@@ -550,59 +575,6 @@ class NasMusicClient(
             detectedProtocol = NasProtocol.SYNOLOGY_DSM,
             discoveredFolders = sharePaths
         )
-    }
-
-    private fun queryDsmEndpoints(baseUrl: String): SynologyEndpoints? {
-        val url = buildDsmApiUrl(
-            baseUrl = baseUrl,
-            cgiPath = "query.cgi",
-            params = mapOf(
-                "api" to "SYNO.API.Info",
-                "version" to "1",
-                "method" to "query",
-                "query" to "SYNO.API.Auth,SYNO.FileStation.List,SYNO.FileStation.Download"
-            )
-        ) ?: return null
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", userAgent)
-            .get()
-            .build()
-        return runCatching {
-            httpClient.newCall(request).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val body = resp.body?.string().orEmpty()
-                if (!body.trimStart().startsWith("{")) return@use null
-                val json = JSONObject(body)
-                if (!json.optBoolean("success", false)) return@use null
-                val data = json.optJSONObject("data") ?: return@use null
-                val authObj = data.optJSONObject("SYNO.API.Auth")
-                val listObj = data.optJSONObject("SYNO.FileStation.List")
-                val dlObj = data.optJSONObject("SYNO.FileStation.Download")
-                if (authObj == null || listObj == null) return@use null
-                val maxAuthVer = authObj.optInt("maxVersion", 3).coerceIn(2, 7)
-                val safeAuthPath = sanitizeDsmCgiPath(authObj.optString("path", "auth.cgi"), "auth.cgi")
-                val safeListPath = sanitizeDsmCgiPath(listObj.optString("path", "entry.cgi"), "entry.cgi")
-                val safeDownloadPath = sanitizeDsmCgiPath(dlObj?.optString("path", "entry.cgi").orEmpty(), "entry.cgi")
-                SynologyEndpoints(
-                    authPath = safeAuthPath,
-                    authVersion = maxAuthVer,
-                    listPath = safeListPath,
-                    downloadPath = safeDownloadPath
-                )
-            }
-        }.getOrNull()
-    }
-
-    private fun sanitizeDsmCgiPath(raw: String, fallback: String): String {
-        val cleaned = raw.trim().trimStart('/')
-        if (cleaned.isBlank() || cleaned.contains("://") || cleaned.contains("..") ||
-            cleaned.contains('?') || cleaned.contains('#') || cleaned.contains('@')
-        ) {
-            return fallback
-        }
-        val validChars = cleaned.all { it.isLetterOrDigit() || it == '/' || it == '.' || it == '_' || it == '-' }
-        return if (validChars) cleaned else fallback
     }
 
     private fun buildDsmApiUrl(
@@ -721,31 +693,60 @@ class NasMusicClient(
         return null
     }
 
-    private fun getOrLoginDsmSession(
+    private suspend fun resolveDsmEndpointForRepo(
         repo: NasRepositoryConfig,
-        baseUrl: String,
+        forceRefresh: Boolean = false
+    ): DsmProbeResult {
+        if (!forceRefresh) {
+            resolvedDsmEndpoints[repo.id]?.let { cached ->
+                return DsmProbeResult(resolved = cached)
+            }
+        }
+        val probe = endpointResolver.resolveDsmEndpoint(repo.serverUrl)
+        probe.resolved?.let { resolvedDsmEndpoints[repo.id] = it }
+        return probe
+    }
+
+    private suspend fun getOrLoginDsmSession(
+        repo: NasRepositoryConfig,
         password: String,
         forceRefresh: Boolean = false
     ): SynologySession? {
-        return getOrLoginDsmSessionWithError(repo, baseUrl, password, forceRefresh).first
+        return getOrLoginDsmSessionWithError(repo, password, forceRefresh).first
     }
 
-    private fun getOrLoginDsmSessionWithError(
+    private fun getOrLoginDsmSessionSync(
         repo: NasRepositoryConfig,
-        baseUrl: String,
+        password: String,
+        forceRefresh: Boolean = false
+    ): SynologySession? {
+        if (!forceRefresh) {
+            val existing = dsmSessions[repo.id]
+            if (existing != null && existing.username == repo.username) {
+                return existing
+            }
+        }
+        return runBlocking(Dispatchers.IO) {
+            getOrLoginDsmSessionWithError(repo, password, forceRefresh).first
+        }
+    }
+
+    private suspend fun getOrLoginDsmSessionWithError(
+        repo: NasRepositoryConfig,
         password: String,
         forceRefresh: Boolean = false
     ): Pair<SynologySession?, String?> {
         if (!forceRefresh) {
             val existing = dsmSessions[repo.id]
-            if (existing != null && existing.baseUrl == baseUrl && existing.username == repo.username) {
+            if (existing != null && existing.username == repo.username) {
                 return existing to null
             }
         }
-        val endpoints = queryDsmEndpoints(baseUrl)
-            ?: return null to "Synology DSM File Station API was not reachable at ${repo.serverUrl}."
+        val probe = resolveDsmEndpointForRepo(repo, forceRefresh = forceRefresh)
+        val resolved = probe.resolved
+            ?: return null to (probe.errorMessage ?: "Synology DSM File Station API was not reachable at ${repo.serverUrl}.")
         val loginResult = runCatching {
-            loginDsm(baseUrl, endpoints, repo.username, password)
+            loginDsm(resolved.baseUrl, resolved.endpoints, repo.username, password)
         }.getOrElse { err ->
             return null to "Could not sign in to ${repo.name}: ${err.message ?: "network error"}"
         }
@@ -753,11 +754,11 @@ class NasMusicClient(
             return null to (loginResult.errorMessage ?: "Synology DSM login failed.")
         }
         val session = SynologySession(
-            baseUrl = baseUrl,
+            baseUrl = resolved.baseUrl,
             username = repo.username,
             sid = loginResult.sid,
             synoToken = loginResult.synoToken,
-            endpoints = endpoints
+            endpoints = resolved.endpoints
         )
         dsmSessions[repo.id] = session
         return session to null
@@ -932,8 +933,11 @@ class NasMusicClient(
             val firstTry = listDsmFolder(activeSession, dirPath)
             if (firstTry.items != null) {
                 firstTry
-            } else if (firstTry.errorCode in setOf(105, 106, 107, 119, 401, 403)) {
-                val refreshed = getOrLoginDsmSession(repo, activeSession.baseUrl, password, forceRefresh = true)
+            } else if (
+                firstTry.errorCode in setOf(105, 106, 107, 119, 401, 403) ||
+                (depth == 0 && firstTry.errorCode == null)
+            ) {
+                val refreshed = getOrLoginDsmSession(repo, password, forceRefresh = true)
                 if (refreshed != null) {
                     sessionRef.set(refreshed)
                     listDsmFolder(refreshed, dirPath)
@@ -1031,7 +1035,7 @@ class NasMusicClient(
         }
     }
 
-    private fun walkDsmLogosOnly(
+    private suspend fun walkDsmLogosOnly(
         repo: NasRepositoryConfig,
         session: SynologySession,
         password: String,
@@ -1043,7 +1047,7 @@ class NasMusicClient(
         if (depth > maxScanDepth) return
         var activeSession = session
         val items = listDsmFolder(activeSession, dirPath).items ?: run {
-            val refreshed = getOrLoginDsmSession(repo, activeSession.baseUrl, password, forceRefresh = true)
+            val refreshed = getOrLoginDsmSession(repo, password, forceRefresh = true)
                 ?: return
             activeSession = refreshed
             listDsmFolder(activeSession, dirPath).items ?: return
@@ -1099,13 +1103,12 @@ class NasMusicClient(
 
     private fun fetchDsmBytes(
         repo: NasRepositoryConfig,
-        baseUrl: String,
         password: String,
         remotePath: String,
         maxBytes: Long
     ): ByteArray? {
         for (attempt in 0..1) {
-            val session = getOrLoginDsmSession(repo, baseUrl, password, forceRefresh = attempt > 0)
+            val session = getOrLoginDsmSessionSync(repo, password, forceRefresh = attempt > 0)
                 ?: return null
             val url = buildDsmDownloadUrl(session, remotePath) ?: return null
             val reqBuilder = Request.Builder()
@@ -1133,6 +1136,72 @@ class NasMusicClient(
     // -------------------------------------------------------------------------
     // WebDAV Implementation
     // -------------------------------------------------------------------------
+
+    private fun testWebDavCandidates(
+        rawServerUrl: String,
+        remotePath: String,
+        username: String,
+        password: String
+    ): NasConnectionTestResult {
+        val candidates = endpointResolver.buildWebDavCandidateUrls(rawServerUrl)
+        if (candidates.isEmpty()) {
+            return NasConnectionTestResult(
+                success = false,
+                message = "Enter a valid WebDAV server URL (e.g. https://myname.synology.me:5006)."
+            )
+        }
+        var bestFailure: NasConnectionTestResult? = null
+        for (candidate in candidates) {
+            val result = runCatching {
+                testWebDav(candidate, remotePath, username, password)
+            }.getOrElse { err ->
+                NasConnectionTestResult(
+                    success = false,
+                    message = err.message ?: "Unable to reach WebDAV server."
+                )
+            }
+            if (result.success) return result
+            if (result.detectedProtocol == NasProtocol.WEBDAV) {
+                return result
+            }
+            if (bestFailure == null) bestFailure = result
+        }
+        return bestFailure ?: NasConnectionTestResult(
+            success = false,
+            message = "Could not connect to WebDAV server."
+        )
+    }
+
+    private fun resolveWebDavBaseUrlSync(
+        repo: NasRepositoryConfig,
+        password: String
+    ): HttpUrl? {
+        resolvedWebDavUrls[repo.id]?.let { return it }
+        val candidates = endpointResolver.buildWebDavCandidateUrls(repo.serverUrl)
+        if (candidates.isEmpty()) return null
+        if (candidates.size == 1) {
+            resolvedWebDavUrls[repo.id] = candidates.first()
+            return candidates.first()
+        }
+        val cleanPath = normalizeRemotePath(repo.remotePath)
+        for (candidate in candidates) {
+            val probe = runCatching {
+                testWebDav(candidate, cleanPath, repo.username, password)
+            }.getOrNull()
+            if (probe != null && (probe.success || probe.detectedProtocol == NasProtocol.WEBDAV)) {
+                resolvedWebDavUrls[repo.id] = candidate
+                return candidate
+            }
+        }
+        return candidates.first()
+    }
+
+    private suspend fun resolveWebDavBaseUrl(
+        repo: NasRepositoryConfig,
+        password: String
+    ): HttpUrl? = withContext(Dispatchers.IO) {
+        resolveWebDavBaseUrlSync(repo, password)
+    }
 
     private fun testWebDav(
         baseUrl: HttpUrl,
@@ -1504,39 +1573,40 @@ class NasMusicClient(
 
     private suspend fun resolveEffectiveProtocol(
         repo: NasRepositoryConfig,
-        parsedUrl: HttpUrl,
         password: String
     ): NasProtocol? = withContext(Dispatchers.IO) {
-        resolveEffectiveProtocolSync(repo, parsedUrl, password)
+        resolveEffectiveProtocolWithError(repo, password).first
     }
 
     private fun resolveEffectiveProtocolSync(
         repo: NasRepositoryConfig,
-        parsedUrl: HttpUrl,
         password: String
     ): NasProtocol? {
-        return resolveEffectiveProtocolWithError(repo, parsedUrl, password).first
+        if (repo.protocol != NasProtocol.AUTO) return repo.protocol
+        resolvedProtocols[repo.id]?.let { return it }
+        return runBlocking(Dispatchers.IO) {
+            resolveEffectiveProtocolWithError(repo, password).first
+        }
     }
 
-    private fun resolveEffectiveProtocolWithError(
+    private suspend fun resolveEffectiveProtocolWithError(
         repo: NasRepositoryConfig,
-        parsedUrl: HttpUrl,
         password: String
     ): Pair<NasProtocol?, String?> {
         if (repo.protocol != NasProtocol.AUTO) return repo.protocol to null
         resolvedProtocols[repo.id]?.let { return it to null }
 
-        val baseUrlStr = buildBaseUrlString(parsedUrl)
-        val endpoints = queryDsmEndpoints(baseUrlStr)
-        if (endpoints != null) {
-            val loginResult = loginDsm(baseUrlStr, endpoints, repo.username, password)
+        val probe = resolveDsmEndpointForRepo(repo, forceRefresh = false)
+        val resolved = probe.resolved
+        if (resolved != null) {
+            val loginResult = loginDsm(resolved.baseUrl, resolved.endpoints, repo.username, password)
             if (!loginResult.sid.isNullOrBlank()) {
                 dsmSessions[repo.id] = SynologySession(
-                    baseUrl = baseUrlStr,
+                    baseUrl = resolved.baseUrl,
                     username = repo.username,
                     sid = loginResult.sid,
                     synoToken = loginResult.synoToken,
-                    endpoints = endpoints
+                    endpoints = resolved.endpoints
                 )
                 resolvedProtocols[repo.id] = NasProtocol.SYNOLOGY_DSM
                 return NasProtocol.SYNOLOGY_DSM to null
@@ -1544,6 +1614,12 @@ class NasMusicClient(
             // Server IS a Synology DSM endpoint, so surface the real DSM login error instead of masking it
             return null to (loginResult.errorMessage ?: "Synology DSM login failed.")
         }
+
+        // If user configured a QuickConnect ID, do not silently fall back to WebDAV (which fails with a confusing error)
+        if (SynologyEndpointResolver.extractQuickConnectQuery(repo.serverUrl) != null) {
+            return null to (probe.errorMessage ?: "Could not reach Synology QuickConnect for ${repo.name}.")
+        }
+
         resolvedProtocols[repo.id] = NasProtocol.WEBDAV
         return NasProtocol.WEBDAV to null
     }
@@ -1668,32 +1744,65 @@ class NasMusicClient(
         }
 
         /**
-         * Validates and normalizes a user-entered NAS server URL (DDNS domain, IP, optional port).
+         * Validates and normalizes a user-entered NAS QuickConnect ID, DDNS domain, or LAN IP.
          * Restricts strictly to http:// or https:// schemes.
          */
         fun normalizeAndValidateServerUrl(raw: String): Result<HttpUrl> {
             val trimmed = raw.trim()
             if (trimmed.isBlank()) {
-                return Result.failure(IllegalArgumentException("Enter your Synology NAS URL or dynamic IP."))
+                return Result.failure(IllegalArgumentException("Enter your Synology QuickConnect ID, DDNS URL, or LAN IP."))
             }
             if (trimmed.any { it.isWhitespace() || it.isISOControl() }) {
-                return Result.failure(IllegalArgumentException("Server URL cannot contain spaces or control characters."))
+                return Result.failure(IllegalArgumentException("Server address cannot contain spaces or control characters."))
             }
-            val withScheme = if (trimmed.contains("://")) {
-                trimmed
-            } else {
-                val useHttp = trimmed.contains(":5000") || trimmed.contains(":5005")
-                if (useHttp) "http://$trimmed" else "https://$trimmed"
+            val qcQuery = SynologyEndpointResolver.extractQuickConnectQuery(trimmed)
+            if (qcQuery != null) {
+                val (qcId, isChina) = qcQuery
+                val host = if (isChina) "quickconnect.cn" else "quickconnect.to"
+                val qcUrl = HttpUrl.Builder()
+                    .scheme("https")
+                    .host(host)
+                    .addPathSegment(qcId)
+                    .build()
+                return Result.success(qcUrl)
             }
-            val parsed = withScheme.toHttpUrlOrNull()
-                ?: return Result.failure(IllegalArgumentException("Enter a valid URL like https://myname.synology.me:5001"))
-            if (parsed.scheme != "http" && parsed.scheme != "https") {
-                return Result.failure(IllegalArgumentException("Only HTTP and HTTPS NAS URLs are supported."))
-            }
-            if (parsed.host.isBlank()) {
-                return Result.failure(IllegalArgumentException("Server URL must include a hostname or IP address."))
-            }
+            val parsed = SynologyEndpointResolver.normalizeDirectUrl(trimmed)
+                ?: return Result.failure(
+                    IllegalArgumentException("Enter a QuickConnect ID (e.g. threecrew) or a valid URL like https://myname.synology.me:5001")
+                )
             return Result.success(parsed)
+        }
+
+        /**
+         * Formats a validated server URL or QuickConnect ID for persistent repository storage.
+         */
+        fun formatServerUrlForStorage(raw: String): Result<String> {
+            val trimmed = raw.trim()
+            val validated = normalizeAndValidateServerUrl(trimmed).getOrElse { return Result.failure(it) }
+            val qcQuery = SynologyEndpointResolver.extractQuickConnectQuery(trimmed)
+            if (qcQuery != null) {
+                val (qcId, isChina) = qcQuery
+                val host = if (isChina) "quickconnect.cn" else "quickconnect.to"
+                return Result.success("https://$host/$qcId")
+            }
+            val formatted = buildString {
+                append(validated.scheme)
+                append("://")
+                append(validated.host)
+                val isDefaultPort = (validated.scheme == "https" && validated.port == 443) ||
+                    (validated.scheme == "http" && validated.port == 80)
+                if (!isDefaultPort) {
+                    append(":")
+                    append(validated.port)
+                }
+            }
+            return Result.success(formatted)
+        }
+
+        fun defaultDisplayName(raw: String): String {
+            val qcQuery = SynologyEndpointResolver.extractQuickConnectQuery(raw)
+            if (qcQuery != null) return qcQuery.first
+            return normalizeAndValidateServerUrl(raw).getOrNull()?.host ?: raw.trim()
         }
 
         /**
