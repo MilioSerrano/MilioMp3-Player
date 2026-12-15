@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -101,6 +103,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.ArtistSortOrder
 import com.example.model.LibraryDisplayMode
@@ -141,6 +144,7 @@ fun LibraryScreen(
     onConnectNas: () -> Unit,
     onImportFiles: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
     onSearchChange: (String) -> Unit,
     onSortOrderChange: (LibrarySortOrder) -> Unit,
     onArtistSortOrderChange: (ArtistSortOrder) -> Unit,
@@ -217,6 +221,17 @@ fun LibraryScreen(
     val searchActive = uiState.tracks.isNotEmpty() && (isSearchExpanded || uiState.searchQuery.isNotEmpty())
     val searchFocusRequester = remember { FocusRequester() }
     val listBottomPadding = if (uiState.currentTrack != null) 20.dp else 16.dp
+    val showDiscoverySync = uiState.tracks.isNotEmpty() && uiState.isDiscoveringInBackground
+    val showTagSync = uiState.tracks.isNotEmpty() &&
+        !showDiscoverySync &&
+        uiState.enrichmentTotal > 0 &&
+        uiState.enrichmentCompleted < uiState.enrichmentTotal
+    val isSyncingInLogo = showDiscoverySync || showTagSync
+    val logoHeight by animateDpAsState(
+        targetValue = if (isSyncingInLogo) 21.dp else 34.dp,
+        animationSpec = tween(durationMillis = 200),
+        label = "top_logo_height"
+    )
 
     if (searchActive) {
         BackHandler {
@@ -235,7 +250,7 @@ fun LibraryScreen(
             .fillMaxSize()
             .padding(horizontal = 10.dp)
     ) {
-        // Tier 1: Compact Top Header Bar with integrated top Search MP3 bar
+        // Tier 1: Fixed-height Top Header Bar with integrated search & background sync indicator
         AnimatedContent(
             targetState = searchActive,
             transitionSpec = {
@@ -251,12 +266,13 @@ fun LibraryScreen(
                     shape = RoundedCornerShape(3.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
                 ) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 42.dp)
+                            .fillMaxSize()
                             .padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -327,60 +343,156 @@ fun LibraryScreen(
                     }
                 }
             } else {
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 40.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(48.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 4.dp),
-                        contentAlignment = Alignment.CenterStart
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.miliop3_player_logo),
-                            contentDescription = stringResource(R.string.app_name),
-                            contentScale = ContentScale.Fit,
-                            alignment = Alignment.CenterStart,
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = 260.dp)
-                                .heightIn(min = 28.dp, max = 40.dp)
-                                .testTag("app_top_logo")
-                        )
-                    }
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .padding(end = 4.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .clickable(
+                                        onClickLabel = stringResource(R.string.cd_about_app),
+                                        onClick = onOpenAbout
+                                    )
+                                    .padding(horizontal = 2.dp)
+                                    .testTag("app_top_logo"),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxHeight(),
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.miliop3_player_logo),
+                                        contentDescription = stringResource(R.string.cd_about_app),
+                                        contentScale = ContentScale.Fit,
+                                        alignment = Alignment.CenterStart,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .widthIn(max = 260.dp)
+                                            .height(logoHeight)
+                                    )
+                                    AnimatedVisibility(
+                                        visible = isSyncingInLogo,
+                                        enter = fadeIn(tween(180)) + expandVertically(tween(180)),
+                                        exit = fadeOut(tween(150)) + shrinkVertically(tween(150))
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            modifier = Modifier
+                                                .padding(top = 2.dp, bottom = 2.dp)
+                                                .testTag("logo_sync_status")
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(5.dp)
+                                                    .background(
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        shape = RoundedCornerShape(1.dp)
+                                                    )
+                                            )
+                                            Text(
+                                                text = if (showDiscoverySync) {
+                                                    val base = uiState.scanStatusText ?: "Syncing library"
+                                                    "$base · ${uiState.tracks.size}"
+                                                } else {
+                                                    "Loading covers & tags · ${uiState.enrichmentCompleted}/${uiState.enrichmentTotal}"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 12.sp
+                                                ),
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
-                    if (uiState.tracks.isNotEmpty()) {
+                        if (uiState.tracks.isNotEmpty()) {
+                            IconButton(
+                                onClick = { isSearchExpanded = true },
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("open_search_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Sharp.Search,
+                                    contentDescription = stringResource(R.string.cd_search),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                        }
+
                         IconButton(
-                            onClick = { isSearchExpanded = true },
+                            onClick = onOpenSettings,
                             modifier = Modifier
                                 .size(40.dp)
-                                .testTag("open_search_button")
+                                .testTag("open_settings_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Sharp.Search,
-                                contentDescription = stringResource(R.string.cd_search),
+                                imageVector = Icons.Sharp.Settings,
+                                contentDescription = stringResource(R.string.cd_settings),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(21.dp)
                             )
                         }
                     }
 
-                    IconButton(
-                        onClick = onOpenSettings,
+                    // Hairline sync progress pinned inside the fixed 48.dp logo bar (zero layout shift)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = isSyncingInLogo,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(220)),
                         modifier = Modifier
-                            .size(40.dp)
-                            .testTag("open_settings_button")
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.Sharp.Settings,
-                            contentDescription = stringResource(R.string.cd_settings),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(21.dp)
-                        )
+                        if (showDiscoverySync) {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .clip(RoundedCornerShape(1.dp)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            )
+                        } else {
+                            val progress = if (uiState.enrichmentTotal > 0) {
+                                (uiState.enrichmentCompleted.toFloat() / uiState.enrichmentTotal.toFloat())
+                                    .coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .clip(RoundedCornerShape(1.dp)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            )
+                        }
                     }
                 }
             }
@@ -423,79 +535,6 @@ fun LibraryScreen(
                 modifier = Modifier.weight(1f)
             )
         } else {
-            // Non-blocking background discovery / ID3 sync strip (library remains 100% playable!)
-            val showDiscoveryStrip = uiState.isDiscoveringInBackground
-            val showTagStrip = !showDiscoveryStrip &&
-                uiState.enrichmentTotal > 0 &&
-                uiState.enrichmentCompleted < uiState.enrichmentTotal
-
-            if (showDiscoveryStrip || showTagStrip) {
-                Surface(
-                    shape = RoundedCornerShape(3.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (showDiscoveryStrip) {
-                                    uiState.scanStatusText ?: "SYNCING MP3 LIBRARY IN BACKGROUND"
-                                } else {
-                                    "LOADING TAGS & ALBUM COVERS"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = if (showDiscoveryStrip) {
-                                    "${uiState.tracks.size} FOUND"
-                                } else {
-                                    "${uiState.enrichmentCompleted} / ${uiState.enrichmentTotal}"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-                        if (showDiscoveryStrip) {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(1.dp)),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
-                        } else {
-                            val progress = (uiState.enrichmentCompleted.toFloat() / uiState.enrichmentTotal.toFloat())
-                                .coerceIn(0f, 1f)
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(1.dp)),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
-                        }
-                    }
-                }
-            }
-
             // Tier 2: Compact single-row segmented Artists | Albums | Tracks | Playlists tabs
             Surface(
                 shape = RoundedCornerShape(3.dp),
@@ -1015,13 +1054,18 @@ fun LibraryScreen(
             val selectedArtist = uiState.selectedArtistFilter
             val showArtistBanner = selectedArtist != null && uiState.selectedAlbumFilter == null
             if (showArtistBanner && isIronMaidenArtist(selectedArtist)) {
-                val maidenTracks = uiState.tracks.filter { isIronMaidenArtist(it.artist) }
+                val maidenTracks = uiState.tracks.filter {
+                    it.artist.equals(selectedArtist, ignoreCase = true)
+                }.ifEmpty {
+                    uiState.tracks.filter { isIronMaidenArtist(it.artist) }
+                }
                 val maidenAlbumCount = maidenTracks.map { it.album }.distinct().size
                 val maidenLogo = resolveArtistLogoPath(selectedArtist, uiState.artistLogoPaths)
                 Spacer(modifier = Modifier.height(6.dp))
                 IronMaidenArtistHubBanner(
                     trackCount = maidenTracks.size,
                     albumCount = maidenAlbumCount,
+                    artistName = selectedArtist,
                     logoPath = maidenLogo,
                     isFavorite = uiState.isFavoriteArtist(selectedArtist),
                     onToggleFavorite = { onToggleFavoriteArtist(selectedArtist) },

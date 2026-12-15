@@ -455,8 +455,12 @@ fun MiniPlayerBar(
                             lastDragAmount = dragAmount
                             if (dragOffsetPx <= -immediateOpenThresholdPx) {
                                 expandedThisGesture = true
-                                dragOffsetPx = 0f
                                 currentOnExpand()
+                                snapBackJob?.cancel()
+                                snapBackJob = coroutineScope.launch {
+                                    delay(340L)
+                                    dragOffsetPx = 0f
+                                }
                             }
                         }
                     },
@@ -466,8 +470,12 @@ fun MiniPlayerBar(
                             (dragOffsetPx <= -flickMinDragPx && lastDragAmount <= -flickDeltaThresholdPx)
                         if (shouldExpand) {
                             expandedThisGesture = true
-                            dragOffsetPx = 0f
                             currentOnExpand()
+                            snapBackJob?.cancel()
+                            snapBackJob = coroutineScope.launch {
+                                delay(340L)
+                                dragOffsetPx = 0f
+                            }
                         } else {
                             animateSnapBack()
                         }

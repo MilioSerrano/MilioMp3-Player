@@ -13,7 +13,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -37,8 +40,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -47,9 +53,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.FavoritesSnapshot
 import com.example.model.TransportState
+import com.example.ui.components.AboutAppDialog
 import com.example.ui.components.MiniPlayerBar
 import com.example.ui.components.NasRepositoryDialog
 import com.example.ui.components.isIronMaidenArtist
+import com.example.ui.components.prewarmBlurredBackdrop
 import com.example.ui.components.resolveArtistLogoPath
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.LibrarySettingsScreen
@@ -82,6 +90,12 @@ private fun MilioP3PlayerApp(
     val context = LocalContext.current
     var askedNotificationPermission by remember { mutableStateOf(false) }
     var showOnboardingNasDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+    val backgroundBlurRadius by animateDpAsState(
+        targetValue = if (showAboutDialog) 14.dp else 0.dp,
+        animationSpec = tween(durationMillis = 220),
+        label = "about_background_blur"
+    )
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -159,6 +173,12 @@ private fun MilioP3PlayerApp(
         viewModel.dismissStatusMessage()
     }
 
+    LaunchedEffect(uiState.currentTrack?.albumArtPath) {
+        if (uiState.currentTrack != null) {
+            prewarmBlurredBackdrop(context, uiState.currentTrack?.albumArtPath)
+        }
+    }
+
     if (
         !uiState.isNowPlayingExpanded &&
         !uiState.isQueueVisible &&
@@ -182,6 +202,14 @@ private fun MilioP3PlayerApp(
                 .background(MaterialTheme.colorScheme.background)
         ) {
         Scaffold(
+            modifier = if (backgroundBlurRadius > 0.dp) {
+                Modifier.blur(
+                    radius = backgroundBlurRadius,
+                    edgeTreatment = BlurredEdgeTreatment.Rectangle
+                )
+            } else {
+                Modifier
+            },
             contentWindowInsets = WindowInsets.safeDrawing,
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -210,6 +238,7 @@ private fun MilioP3PlayerApp(
                     audioFilesPickerLauncher.launch(arrayOf("audio/mpeg", "audio/*"))
                 },
                 onOpenSettings = { viewModel.setSettingsVisible(true) },
+                onOpenAbout = { showAboutDialog = true },
                 onSearchChange = viewModel::updateSearchQuery,
                 onSortOrderChange = viewModel::setSortOrder,
                 onArtistSortOrderChange = viewModel::setArtistSortOrder,
@@ -272,11 +301,33 @@ private fun MilioP3PlayerApp(
             )
         }
 
-        // Full-screen Now Playing Deck Overlay
+        val isNowPlayingVisible = uiState.isNowPlayingExpanded && uiState.currentTrack != null
+        val sheetEaseOut = remember { CubicBezierEasing(0.18f, 0.92f, 0.28f, 1.0f) }
+
+        // Subtle background scrim that deepens smoothly behind the rising Now Playing deck
         AnimatedVisibility(
-            visible = uiState.isNowPlayingExpanded && uiState.currentTrack != null,
-            enter = slideInVertically(animationSpec = spring(stiffness = 380f)) { it } + fadeIn(),
-            exit = slideOutVertically(animationSpec = spring(stiffness = 420f)) { it } + fadeOut()
+            visible = isNowPlayingVisible,
+            enter = fadeIn(animationSpec = tween(durationMillis = 240)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 200))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.52f))
+            )
+        }
+
+        // Full-screen Now Playing Deck Overlay — clean opaque glide without alpha ghosting
+        AnimatedVisibility(
+            visible = isNowPlayingVisible,
+            enter = slideInVertically(
+                animationSpec = tween(durationMillis = 320, easing = sheetEaseOut),
+                initialOffsetY = { it }
+            ),
+            exit = slideOutVertically(
+                animationSpec = tween(durationMillis = 250, easing = sheetEaseOut),
+                targetOffsetY = { it }
+            )
         ) {
             NowPlayingScreen(
                 uiState = uiState,
@@ -327,6 +378,11 @@ private fun MilioP3PlayerApp(
                 onDismiss = { showOnboardingNasDialog = false },
                 onTestConnection = viewModel::testNasConnection,
                 onSave = viewModel::saveNasRepository
+            )
+        }
+        if (showAboutDialog) {
+            AboutAppDialog(
+                onDismiss = { showAboutDialog = false }
             )
         }
         }

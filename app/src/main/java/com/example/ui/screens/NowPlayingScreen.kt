@@ -78,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -271,7 +272,13 @@ fun NowPlayingScreen(
             .graphicsLayer {
                 translationY = dragOffsetPx
             }
-            .clip(RoundedCornerShape(topStart = sheetCornerRadius, topEnd = sheetCornerRadius))
+            .then(
+                if (dragOffsetPx > 0.5f) {
+                    Modifier.clip(RoundedCornerShape(topStart = sheetCornerRadius, topEnd = sheetCornerRadius))
+                } else {
+                    Modifier.clipToBounds()
+                }
+            )
             .nestedScroll(pullDownNestedScrollConnection)
             .testTag("now_playing_root_container")
     ) {

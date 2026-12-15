@@ -22,8 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -33,7 +32,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.example.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,10 +40,49 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private const val FALLBACK_BACKDROP_CACHE_KEY = "__fallback_backdrop__"
+private const val MAX_CACHED_BACKDROPS = 16
+
+private val blurredBackdropCacheLock = Any()
+private val blurredBackdropCache = object : LinkedHashMap<String, ImageBitmap>(MAX_CACHED_BACKDROPS + 1, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean {
+        return size > MAX_CACHED_BACKDROPS
+    }
+}
+
+private fun backdropCacheKey(albumArtPath: String?): String {
+    return albumArtPath?.takeIf { it.isNotBlank() } ?: FALLBACK_BACKDROP_CACHE_KEY
+}
+
+private fun getCachedBlurredBackdrop(albumArtPath: String?): ImageBitmap? {
+    val key = backdropCacheKey(albumArtPath)
+    return synchronized(blurredBackdropCacheLock) { blurredBackdropCache[key] }
+}
+
+private fun putCachedBlurredBackdrop(albumArtPath: String?, bitmap: ImageBitmap) {
+    val key = backdropCacheKey(albumArtPath)
+    synchronized(blurredBackdropCacheLock) {
+        blurredBackdropCache[key] = bitmap
+    }
+}
+
+/**
+ * Pre-warms the off-thread blurred artwork bitmap so opening Now Playing renders
+ * the rich backdrop immediately on Frame 0 with zero black flash or slide-up pop.
+ */
+suspend fun prewarmBlurredBackdrop(context: Context, albumArtPath: String?) {
+    if (getCachedBlurredBackdrop(albumArtPath) != null) return
+    val bitmap = withContext(Dispatchers.Default) {
+        loadBlurredArtBitmap(context, albumArtPath)
+    } ?: return
+    putCachedBlurredBackdrop(albumArtPath, bitmap)
+}
+
 /**
  * Full-bleed blurred album artwork backdrop with a vivid, fluid dual-layer
- * ambient drift effect while playing. Pre-blurs a mid-res bitmap off the main
- * thread so rich blurred color pools render reliably across all Android versions.
+ * ambient drift effect while playing. Pre-blurs and caches a compact bitmap off
+ * the main thread so rich color pools slide and animate at full frame rate
+ * without per-frame RenderEffect blur overhead or edge clipping glitches.
  */
 @Composable
 fun BlurredArtworkBackdrop(
@@ -55,10 +92,20 @@ fun BlurredArtworkBackdrop(
 ) {
     val context = LocalContext.current
     val bgVoid = MaterialTheme.colorScheme.background
+    val cachedInitial = remember(albumArtPath) { getCachedBlurredBackdrop(albumArtPath) }
 
-    val blurredBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = albumArtPath) {
-        value = withContext(Dispatchers.Default) {
+    val blurredBitmap by produceState<ImageBitmap?>(initialValue = cachedInitial, key1 = albumArtPath) {
+        val existing = getCachedBlurredBackdrop(albumArtPath)
+        if (existing != null) {
+            value = existing
+            return@produceState
+        }
+        val loaded = withContext(Dispatchers.Default) {
             loadBlurredArtBitmap(context, albumArtPath)
+        }
+        if (loaded != null) {
+            putCachedBlurredBackdrop(albumArtPath, loaded)
+            value = loaded
         }
     }
 
@@ -97,31 +144,32 @@ fun BlurredArtworkBackdrop(
     val waveA = (sin(breathPhase) + 1f) * 0.5f
     val waveB = (cos(breathPhase) + 1f) * 0.5f
 
-    val primaryScale = 1.18f + (0.16f * waveA * motionIntensity)
+    val primaryScale = 1.24f + (0.16f * waveA * motionIntensity)
     val primaryRotation = sin(orbitAngle) * 11f * motionIntensity
-    val primaryShiftX = cos(orbitAngle) * 78f * motionIntensity
-    val primaryShiftY = sin(orbitAngle * 2f) * 52f * motionIntensity
-    val primaryAlpha = 0.68f + (0.24f * motionIntensity)
+    val primaryShiftX = cos(orbitAngle) * 72f * motionIntensity
+    val primaryShiftY = sin(orbitAngle * 2f) * 48f * motionIntensity
+    val primaryAlpha = 0.72f + (0.20f * motionIntensity)
 
-    val secondaryScale = 1.32f + (0.22f * waveB * motionIntensity)
-    val secondaryRotation = 180f - (cos(orbitAngle) * 24f * motionIntensity)
-    val secondaryShiftX = -sin(orbitAngle) * 110f * motionIntensity
-    val secondaryShiftY = cos(orbitAngle) * 86f * motionIntensity
-    val secondaryAlpha = 0.16f + ((0.22f + 0.24f * waveB) * motionIntensity)
+    val secondaryScale = 1.38f + (0.22f * waveB * motionIntensity)
+    val secondaryRotation = 180f - (cos(orbitAngle) * 22f * motionIntensity)
+    val secondaryShiftX = -sin(orbitAngle) * 96f * motionIntensity
+    val secondaryShiftY = cos(orbitAngle) * 76f * motionIntensity
+    val secondaryAlpha = 0.16f + ((0.20f + 0.22f * waveB) * motionIntensity)
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .background(bgVoid)
     ) {
         Crossfade(
             targetState = blurredBitmap,
-            animationSpec = tween(durationMillis = 600),
+            animationSpec = tween(durationMillis = 480),
             label = "blurred_backdrop_crossfade"
         ) { bitmap ->
             if (bitmap != null) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    // Base luminous blurred cover layer
+                    // Base luminous pre-blurred cover layer
                     Image(
                         bitmap = bitmap,
                         contentDescription = null,
@@ -130,7 +178,6 @@ fun BlurredArtworkBackdrop(
                         colorFilter = vividColorFilter,
                         modifier = Modifier
                             .fillMaxSize()
-                            .blur(radius = 14.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
                             .graphicsLayer {
                                 scaleX = primaryScale
                                 scaleY = primaryScale
@@ -150,7 +197,6 @@ fun BlurredArtworkBackdrop(
                         colorFilter = vividColorFilter,
                         modifier = Modifier
                             .fillMaxSize()
-                            .blur(radius = 22.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
                             .graphicsLayer {
                                 scaleX = secondaryScale
                                 scaleY = secondaryScale
@@ -183,16 +229,16 @@ fun BlurredArtworkBackdrop(
 private fun loadBlurredArtBitmap(context: Context, albumArtPath: String?): ImageBitmap? {
     return runCatching {
         val decoded: Bitmap? = if (!albumArtPath.isNullOrBlank() && File(albumArtPath).exists()) {
-            decodeSampledFile(albumArtPath, targetSize = 160)
+            decodeSampledFile(albumArtPath, targetSize = 144)
         } else {
-            decodeSampledResource(context, R.drawable.img_album_fallback_1797030734400, targetSize = 160)
+            decodeSampledResource(context, R.drawable.img_album_fallback_1797030734400, targetSize = 144)
         }
         val source = decoded ?: return null
-        val sized = Bitmap.createScaledBitmap(source, 120, 120, true)
+        val sized = Bitmap.createScaledBitmap(source, 112, 112, true)
         if (sized !== source) {
             source.recycle()
         }
-        val blurred = fastBoxBlur(sized, radius = 5, passes = 2)
+        val blurred = fastBoxBlur(sized, radius = 10, passes = 3)
         sized.recycle()
         blurred.asImageBitmap()
     }.getOrNull()

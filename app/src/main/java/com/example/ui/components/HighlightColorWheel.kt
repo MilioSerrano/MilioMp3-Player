@@ -59,13 +59,13 @@ data class ModernAccentPreset(
 
 val ModernAccentPresets: List<ModernAccentPreset> = listOf(
     ModernAccentPreset("Glacier", DEFAULT_HIGHLIGHT_COLOR_ARGB),
-    ModernAccentPreset("Cobalt", 0xFF5B8CFF.toInt()),
-    ModernAccentPreset("Mint", 0xFF2DD4BF.toInt()),
-    ModernAccentPreset("Volt", 0xFFA3E635.toInt()),
-    ModernAccentPreset("Amber", 0xFFF59E0B.toInt()),
-    ModernAccentPreset("Signal", 0xFFFF5C35.toInt()),
-    ModernAccentPreset("Rose", 0xFFF43F5E.toInt()),
-    ModernAccentPreset("Platinum", 0xFFE2E8F0.toInt())
+    ModernAccentPreset("Cobalt", 0xFF2E4680.toInt()),
+    ModernAccentPreset("Mint", 0xFF176A60.toInt()),
+    ModernAccentPreset("Volt", 0xFF52731B.toInt()),
+    ModernAccentPreset("Amber", 0xFF7B4F06.toInt()),
+    ModernAccentPreset("Signal", 0xFF802E1B.toInt()),
+    ModernAccentPreset("Rose", 0xFF7A202F.toInt()),
+    ModernAccentPreset("Platinum", 0xFF717478.toInt())
 )
 
 fun resolveAccentPresetName(argb: Int): String? {
@@ -88,7 +88,7 @@ fun HighlightColorWheelPicker(
     }
     var hue by remember { mutableFloatStateOf(initialHsv[0]) }
     var saturation by remember { mutableFloatStateOf(initialHsv[1]) }
-    var value by remember { mutableFloatStateOf(initialHsv[2].coerceIn(0.28f, 1f)) }
+    var value by remember { mutableFloatStateOf(initialHsv[2].coerceIn(0.20f, 1f)) }
 
     // Sync wheel knob whenever the color is changed externally (e.g., preset tap or Reset)
     LaunchedEffect(selectedColorArgb) {
@@ -98,7 +98,7 @@ fun HighlightColorWheelPicker(
             AndroidColor.colorToHSV(selectedColorArgb, hsv)
             hue = hsv[0]
             saturation = hsv[1]
-            value = hsv[2].coerceIn(0.28f, 1f)
+            value = hsv[2].coerceIn(0.20f, 1f)
         }
     }
 
@@ -348,10 +348,10 @@ fun HighlightColorWheelPicker(
             Slider(
                 value = value,
                 onValueChange = { newValue ->
-                    value = newValue.coerceIn(0.28f, 1f)
+                    value = newValue.coerceIn(0.20f, 1f)
                     emitCurrentColor()
                 },
-                valueRange = 0.28f..1f,
+                valueRange = 0.20f..1f,
                 colors = SliderDefaults.colors(
                     thumbColor = liveColor,
                     activeTrackColor = liveColor,

@@ -24,11 +24,13 @@ import com.example.data.normalizeArtistLogoKey
 import java.io.File
 
 private const val BUNDLED_IRON_MAIDEN_LOGO_MARKER = "bundled://iron_maiden_logo"
+private const val BUNDLED_IRON_MAIDEN_SINGLES_LOGO_MARKER = "bundled://iron_maiden_singles_logo"
 
 fun resolveArtistLogoPath(
     artistName: String?,
     artistLogoPaths: Map<String, String>
 ): String? {
+    if (isIronMaidenSinglesArtist(artistName)) return BUNDLED_IRON_MAIDEN_SINGLES_LOGO_MARKER
     if (isIronMaidenArtist(artistName)) return BUNDLED_IRON_MAIDEN_LOGO_MARKER
     val key = normalizeArtistLogoKey(artistName)
     if (key.isEmpty()) return null
@@ -39,12 +41,12 @@ fun hasArtistWordmark(
     artistName: String?,
     artistLogoPaths: Map<String, String>
 ): Boolean {
-    if (isIronMaidenArtist(artistName)) return true
+    if (isIronMaidenSinglesArtist(artistName) || isIronMaidenArtist(artistName)) return true
     return resolveArtistLogoPath(artistName, artistLogoPaths) != null
 }
 
 /**
- * Displays the bundled custom Iron Maiden logo for Iron Maiden, or an artist's
+ * Displays the bundled custom logos for Iron Maiden and Iron Maiden Singles, or an artist's
  * cached/folder PNG logo when available, gracefully falling back to clean styled text.
  */
 @Composable
@@ -59,6 +61,19 @@ fun ArtistWordmarkOrTitle(
     textAlign: TextAlign? = null,
     modifier: Modifier = Modifier
 ) {
+    if (isIronMaidenSinglesArtist(artistName) || logoPath == BUNDLED_IRON_MAIDEN_SINGLES_LOGO_MARKER) {
+        Image(
+            painter = painterResource(id = R.drawable.iron_maiden_singles_logo),
+            contentDescription = artistName,
+            contentScale = ContentScale.Fit,
+            alignment = alignment,
+            modifier = modifier
+                .height(logoHeight)
+                .widthIn(max = maxLogoWidth)
+        )
+        return
+    }
+
     if (isIronMaidenArtist(artistName) || logoPath == BUNDLED_IRON_MAIDEN_LOGO_MARKER) {
         Image(
             painter = painterResource(id = R.drawable.iron_maiden_logo),

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.sharp.PlaylistAdd
 import androidx.compose.material.icons.automirrored.sharp.QueueMusic
 import androidx.compose.material.icons.sharp.Add
+import androidx.compose.material.icons.sharp.Check
 import androidx.compose.material.icons.sharp.CheckBox
 import androidx.compose.material.icons.sharp.CheckBoxOutlineBlank
 import androidx.compose.material.icons.sharp.Close
@@ -39,7 +41,6 @@ import androidx.compose.material.icons.sharp.MoreVert
 import androidx.compose.material.icons.sharp.PlayArrow
 import androidx.compose.material.icons.sharp.Search
 import androidx.compose.material.icons.sharp.Shuffle
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -50,6 +51,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,7 +64,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -71,6 +75,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.PlaylistsSerializer
 import com.example.model.LocalTrack
@@ -131,16 +137,14 @@ fun PlaylistsOverviewSection(
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )
-                Text(
-                    text = if (uiState.playlists.isEmpty()) {
-                        "Build custom setlists from your local folders and NAS tracks. Playlists stay saved across updates."
-                    } else {
-                        "Try a different search query."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+                if (uiState.playlists.isNotEmpty()) {
+                    Text(
+                        text = "Try a different search query.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
                 if (uiState.playlists.isEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Button(
@@ -862,6 +866,167 @@ fun PlaylistCoverMosaic(
 }
 
 @Composable
+private fun StudioDialogShell(
+    kicker: String,
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+    footer: @Composable () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.9.dp, accentColor.copy(alpha = 0.45f)),
+            shadowElevation = 16.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 440.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to accentColor.copy(alpha = 0.09f),
+                            0.28f to MaterialTheme.colorScheme.surfaceContainerLow,
+                            1.0f to MaterialTheme.colorScheme.background
+                        )
+                    )
+            ) {
+                // Crisp top accent hairline bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    accentColor.copy(alpha = 0.85f),
+                                    accentColor.copy(alpha = 0.25f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+
+                // Integrated Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(3.dp),
+                        color = accentColor.copy(alpha = 0.14f),
+                        border = BorderStroke(0.85.dp, accentColor.copy(alpha = 0.55f)),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text(
+                            text = kicker,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Sharp.Close,
+                            contentDescription = stringResource(R.string.cd_close),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                HorizontalDivider(
+                    thickness = 0.75.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    content()
+                }
+
+                HorizontalDivider(
+                    thickness = 0.75.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    footer()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun studioTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    unfocusedContainerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
+    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.78f),
+    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+    cursorColor = MaterialTheme.colorScheme.primary,
+    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+    unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+)
+
+@Composable
 fun PlaylistEditorDialog(
     existingPlaylist: UserPlaylist?,
     onDismiss: () -> Unit,
@@ -870,70 +1035,135 @@ fun PlaylistEditorDialog(
     var name by remember(existingPlaylist) { mutableStateOf(existingPlaylist?.name.orEmpty()) }
     var description by remember(existingPlaylist) { mutableStateOf(existingPlaylist?.description.orEmpty()) }
     val isEditing = existingPlaylist != null
+    val canSave = name.trim().isNotEmpty()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(if (isEditing) "Edit Playlist" else "New Playlist")
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Playlist name") },
-                    placeholder = { Text("e.g. 80s Heavy Metal, Road Trip") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("playlist_name_input")
-                )
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Description (optional)") },
-                    placeholder = { Text("Short note or vibe") },
-                    maxLines = 2,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("playlist_description_input")
-                )
+    StudioDialogShell(
+        kicker = if (isEditing) "EDIT PLAYLIST" else "NEW PLAYLIST",
+        title = if (isEditing) "Edit Playlist" else "New Playlist",
+        subtitle = if (isEditing) "Update name or notes" else "Organize your tracks & albums",
+        icon = if (isEditing) Icons.Sharp.Edit else Icons.AutoMirrored.Sharp.PlaylistAdd,
+        onDismiss = onDismiss,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        text = "PLAYLIST NAME",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        placeholder = {
+                            Text(
+                                text = "e.g. 80s Heavy Metal, Late Night Drive",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(3.dp),
+                        colors = studioTextFieldColors(),
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("playlist_name_input")
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        text = "DESCRIPTION · OPTIONAL",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        placeholder = {
+                            Text(
+                                text = "Short note or mood",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        },
+                        maxLines = 2,
+                        shape = RoundedCornerShape(3.dp),
+                        colors = studioTextFieldColors(),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("playlist_description_input")
+                    )
+                }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val trimmed = name.trim()
-                    if (trimmed.isNotEmpty()) {
-                        onSave(trimmed, description.trim())
-                        onDismiss()
-                    }
-                },
-                enabled = name.trim().isNotEmpty(),
-                shape = RoundedCornerShape(3.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ),
-                border = BorderStroke(
-                    width = 0.9.dp,
-                    color = if (name.trim().isNotEmpty()) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                    } else {
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    }
-                ),
-                modifier = Modifier.testTag("save_playlist_confirm_button")
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(if (isEditing) "Save" else "Create")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(3.dp)
-            ) {
-                Text("Cancel")
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(3.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 40.dp)
+                ) {
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        val trimmed = name.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onSave(trimmed, description.trim())
+                            onDismiss()
+                        }
+                    },
+                    enabled = canSave,
+                    shape = RoundedCornerShape(3.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    ),
+                    border = BorderStroke(
+                        width = 0.9.dp,
+                        color = if (canSave) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        }
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1.35f)
+                        .defaultMinSize(minHeight = 40.dp)
+                        .testTag("save_playlist_confirm_button")
+                ) {
+                    Icon(
+                        imageVector = if (isEditing) Icons.Sharp.Check else Icons.Sharp.Add,
+                        contentDescription = null,
+                        tint = if (canSave) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        },
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = if (isEditing) "Save Changes" else "Create Playlist",
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1
+                    )
+                }
             }
         }
     )
@@ -968,30 +1198,15 @@ fun AddTracksToPlaylistDialog(
         )
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text(
-                    text = "Add to \"${playlist.name}\"",
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = if (selectedIds.isEmpty()) {
-                        "Tap tracks to select"
-                    } else {
-                        "${selectedIds.size} selected"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        },
-        text = {
+    StudioDialogShell(
+        kicker = if (selectedIds.isEmpty()) "SELECT TRACKS" else "${selectedIds.size} SELECTED",
+        title = "Add to \"${playlist.name}\"",
+        icon = Icons.AutoMirrored.Sharp.PlaylistAdd,
+        onDismiss = onDismiss,
+        content = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1006,10 +1221,13 @@ fun AddTracksToPlaylistDialog(
                             Icon(
                                 imageVector = Icons.Sharp.Search,
                                 contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         },
                         singleLine = true,
+                        shape = RoundedCornerShape(3.dp),
+                        colors = studioTextFieldColors(),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("add_tracks_search_input")
@@ -1018,12 +1236,20 @@ fun AddTracksToPlaylistDialog(
                         onClick = { favoritesOnly = !favoritesOnly },
                         shape = RoundedCornerShape(3.dp),
                         color = if (favoritesOnly) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            MaterialTheme.colorScheme.surfaceContainer
                         },
+                        border = BorderStroke(
+                            width = 0.85.dp,
+                            color = if (favoritesOnly) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                            }
+                        ),
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .testTag("add_tracks_favorites_filter")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -1031,7 +1257,7 @@ fun AddTracksToPlaylistDialog(
                                 filled = favoritesOnly,
                                 contentDescription = stringResource(R.string.cd_filter_favorites),
                                 tint = if (favoritesOnly) {
-                                    MaterialTheme.colorScheme.onPrimary
+                                    MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -1054,6 +1280,10 @@ fun AddTracksToPlaylistDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(2.dp))
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                                    else Color.Transparent
+                                )
                                 .clickable(enabled = !alreadyIn) {
                                     selectedIds = if (isSelected) {
                                         selectedIds - track.id
@@ -1108,38 +1338,58 @@ fun AddTracksToPlaylistDialog(
                 }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val chosen = allTracks.filter { it.id in selectedIds }
-                    onConfirmAdd(chosen)
-                    onDismiss()
-                },
-                enabled = selectedIds.isNotEmpty(),
-                shape = RoundedCornerShape(3.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ),
-                border = BorderStroke(
-                    width = 0.9.dp,
-                    color = if (selectedIds.isNotEmpty()) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                    } else {
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    }
-                ),
-                modifier = Modifier.testTag("confirm_add_tracks_to_playlist")
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Add (${selectedIds.size})")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(3.dp)
-            ) {
-                Text("Cancel")
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(3.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 40.dp)
+                ) {
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        val chosen = allTracks.filter { it.id in selectedIds }
+                        onConfirmAdd(chosen)
+                        onDismiss()
+                    },
+                    enabled = selectedIds.isNotEmpty(),
+                    shape = RoundedCornerShape(3.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    ),
+                    border = BorderStroke(
+                        width = 0.9.dp,
+                        color = if (selectedIds.isNotEmpty()) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        }
+                    ),
+                    modifier = Modifier
+                        .weight(1.25f)
+                        .defaultMinSize(minHeight = 40.dp)
+                        .testTag("confirm_add_tracks_to_playlist")
+                ) {
+                    Text(
+                        text = "Add (${selectedIds.size})",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
         }
     )
@@ -1153,46 +1403,57 @@ fun AddToPlaylistPickerDialog(
     onSelectPlaylist: (UserPlaylist) -> Unit,
     onCreateNewWithTrack: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text("Add to Playlist")
-                Text(
-                    text = "${track.title} · ${track.artist}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
-        text = {
+    StudioDialogShell(
+        kicker = "ADD TRACK",
+        title = "Add to Playlist",
+        subtitle = "${track.title} · ${track.artist}",
+        icon = Icons.AutoMirrored.Sharp.QueueMusic,
+        onDismiss = onDismiss,
+        content = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
+                Surface(
                     onClick = {
                         onDismiss()
                         onCreateNewWithTrack()
                     },
                     shape = RoundedCornerShape(3.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.58f)),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 42.dp)
                         .testTag("picker_new_playlist_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Sharp.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("New Playlist")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Sharp.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "New Playlist",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
 
                 if (playlists.isNotEmpty()) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(
+                        thickness = 0.75.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    )
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1207,7 +1468,12 @@ fun AddToPlaylistPickerDialog(
                                     onDismiss()
                                 },
                                 shape = RoundedCornerShape(3.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(
+                                    0.75.dp,
+                                    if (alreadyIn) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -1241,13 +1507,20 @@ fun AddToPlaylistPickerDialog(
                 }
             }
         },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(3.dp)
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
             ) {
-                Text("Close")
+                TextButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(3.dp)
+                ) {
+                    Text(
+                        text = "Close",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     )
@@ -1259,30 +1532,61 @@ fun DeletePlaylistConfirmDialog(
     onDismiss: () -> Unit,
     onConfirmDelete: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Delete \"${playlist.name}\"?") },
-        text = {
-            Text("This removes the playlist from MilioP3 Player. Your MP3 files will not be deleted.")
+    StudioDialogShell(
+        kicker = "DELETE PLAYLIST",
+        title = "Delete \"${playlist.name}\"?",
+        icon = Icons.Sharp.Delete,
+        accentColor = MaterialTheme.colorScheme.error,
+        onDismiss = onDismiss,
+        content = {
+            Text(
+                text = "This removes the playlist from MilioP3 Player. Your MP3 files will not be deleted.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onConfirmDelete()
-                    onDismiss()
-                },
-                shape = RoundedCornerShape(3.dp),
-                modifier = Modifier.testTag("confirm_delete_playlist_button")
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Delete", color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(3.dp)
-            ) {
-                Text("Cancel")
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(3.dp),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 40.dp)
+                ) {
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        onConfirmDelete()
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(3.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 40.dp)
+                        .testTag("confirm_delete_playlist_button")
+                ) {
+                    Text(
+                        text = "Delete",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     )

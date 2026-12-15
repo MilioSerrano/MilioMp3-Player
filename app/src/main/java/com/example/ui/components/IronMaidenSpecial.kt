@@ -83,6 +83,11 @@ fun isIronMaidenArtist(artist: String?): Boolean {
     return artist?.trim()?.contains("iron maiden", ignoreCase = true) == true
 }
 
+fun isIronMaidenSinglesArtist(artist: String?): Boolean {
+    val normalized = artist?.trim()?.lowercase() ?: return false
+    return normalized.contains("iron maiden") && normalized.contains("single")
+}
+
 data class MaidenTrackInsight(
     val eraTitle: String,
     val eddieForm: String,
@@ -320,6 +325,7 @@ fun IronMaidenStageBackdropOverlay(
 fun IronMaidenArtistHubBanner(
     trackCount: Int,
     albumCount: Int,
+    artistName: String = "Iron Maiden",
     logoPath: String? = null,
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
@@ -385,7 +391,7 @@ fun IronMaidenArtistHubBanner(
                     contentAlignment = Alignment.Center
                 ) {
                     ArtistWordmarkOrTitle(
-                        artistName = "Iron Maiden",
+                        artistName = artistName,
                         logoPath = logoPath,
                         logoHeight = 76.dp,
                         maxLogoWidth = 440.dp,
