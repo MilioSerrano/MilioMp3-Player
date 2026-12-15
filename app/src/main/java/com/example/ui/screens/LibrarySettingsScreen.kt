@@ -73,6 +73,7 @@ import com.example.ui.components.HighlightColorWheelPicker
 import com.example.ui.components.MetalHornsIcon
 import com.example.ui.components.NasRepositoryDialog
 import com.example.ui.components.formatColorHex
+import com.example.ui.components.resolveAccentPresetName
 import com.example.viewmodel.PlayerUiState
 
 @Composable
@@ -312,14 +313,17 @@ fun LibrarySettingsScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
+                                    val presetLabel = resolveAccentPresetName(uiState.highlightColorArgb)
                                     Column {
                                         Text(
-                                            text = "HIGHLIGHT COLOR",
+                                            text = "ACCENT STYLE",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Text(
-                                            text = formatColorHex(uiState.highlightColorArgb),
+                                            text = presetLabel?.let {
+                                                "$it · ${formatColorHex(uiState.highlightColorArgb)}"
+                                            } ?: formatColorHex(uiState.highlightColorArgb),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -331,7 +335,7 @@ fun LibrarySettingsScreen(
                                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                                 ) {
                                     Text(
-                                        text = if (isColorWheelExpanded) "Done" else "Pick Color",
+                                        text = if (isColorWheelExpanded) "Done" else "Customize",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)

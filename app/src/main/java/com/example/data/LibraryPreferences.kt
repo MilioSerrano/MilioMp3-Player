@@ -50,7 +50,7 @@ class LibraryPreferences(private val context: Context) {
         val QUEUE_SHUFFLE_ENABLED = booleanPreferencesKey("queue_shuffle_enabled")
         val QUEUE_REPEAT_MODE = stringPreferencesKey("queue_repeat_mode")
         val LIBRARY_DISPLAY_MODE = stringPreferencesKey("library_display_mode")
-        val HIGHLIGHT_COLOR_ARGB = intPreferencesKey("highlight_color_argb")
+        val HIGHLIGHT_COLOR_ARGB = intPreferencesKey("highlight_color_argb_v2")
         val FAVORITE_ARTIST_KEYS = stringSetPreferencesKey("favorite_artist_keys")
         val FAVORITE_ALBUM_KEYS = stringSetPreferencesKey("favorite_album_keys")
         val FAVORITE_TRACK_IDS = stringSetPreferencesKey("favorite_track_ids")

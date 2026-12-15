@@ -15,35 +15,48 @@ private fun buildHighlightDarkColorScheme(
     accent: Color,
     isIronMaidenMode: Boolean
 ): ColorScheme {
-    val luminance = 0.299f * accent.red + 0.587f * accent.green + 0.114f * accent.blue
-    val onAccent = if (luminance > 0.58f) VoidCharcoal else OnFeatureAccent
-    val accentContainer = lerp(VoidCharcoal, accent, 0.24f)
-    val accentSoft = lerp(accent, InkWhite, 0.22f)
+    val luminance = 0.2126f * accent.red + 0.7152f * accent.green + 0.0722f * accent.blue
+    val onAccent = if (luminance > 0.44f) VoidCharcoal else OnFeatureAccent
+
+    // Subtle accent-harmonized dark obsidian surfaces for modern studio depth
+    val bg = lerp(VoidCharcoal, accent, 0.025f)
+    val surfLow = lerp(MatteGraphite, accent, 0.035f)
+    val surf = lerp(SlateSurface, accent, 0.045f)
+    val surfHigh = lerp(ElevatedAsh, accent, 0.06f)
+    val surfHighest = lerp(HairlineSteel, accent, 0.08f)
+    val outlineColor = lerp(HairlineSteel, accent, 0.14f)
+    val outlineVariantColor = lerp(SubtleDivider, accent, 0.08f)
+
+    val accentContainer = lerp(surf, accent, 0.22f)
+    val onAccentContainer = lerp(accent, InkWhite, 0.68f)
+    val accentSoft = lerp(accent, InkWhite, 0.28f)
+    val harmonizedSecondary = lerp(BrushedSilver, accent, 0.16f)
+    val harmonizedSecondaryContainer = lerp(BrushedSilverContainer, accent, 0.08f)
 
     return darkColorScheme(
         primary = accent,
         onPrimary = onAccent,
         primaryContainer = accentContainer,
-        onPrimaryContainer = InkWhite,
-        secondary = BrushedSilver,
+        onPrimaryContainer = onAccentContainer,
+        secondary = harmonizedSecondary,
         onSecondary = VoidCharcoal,
-        secondaryContainer = BrushedSilverContainer,
+        secondaryContainer = harmonizedSecondaryContainer,
         onSecondaryContainer = InkWhite,
         tertiary = if (isIronMaidenMode) MaidenSteelGold else accentSoft,
         onTertiary = if (isIronMaidenMode) VoidCharcoal else onAccent,
-        background = VoidCharcoal,
+        background = bg,
         onBackground = InkWhite,
-        surface = MatteGraphite,
+        surface = surfLow,
         onSurface = InkWhite,
-        surfaceVariant = SlateSurface,
+        surfaceVariant = surf,
         onSurfaceVariant = MutedSilver,
-        surfaceContainerLowest = VoidCharcoal,
-        surfaceContainerLow = MatteGraphite,
-        surfaceContainer = SlateSurface,
-        surfaceContainerHigh = ElevatedAsh,
-        surfaceContainerHighest = HairlineSteel,
-        outline = HairlineSteel,
-        outlineVariant = SubtleDivider,
+        surfaceContainerLowest = bg,
+        surfaceContainerLow = surfLow,
+        surfaceContainer = surf,
+        surfaceContainerHigh = surfHigh,
+        surfaceContainerHighest = surfHighest,
+        outline = outlineColor,
+        outlineVariant = outlineVariantColor,
         error = if (isIronMaidenMode) MaidenCrimsonBright else NeutralAlert,
         onError = OnFeatureAccent,
         errorContainer = NeutralAlertContainer,

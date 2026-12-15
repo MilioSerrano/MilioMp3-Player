@@ -18,13 +18,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,11 +38,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.DEFAULT_HIGHLIGHT_COLOR_ARGB
 import kotlin.math.PI
@@ -52,15 +52,25 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-private val QuickAccentPresets = listOf(
-    DEFAULT_HIGHLIGHT_COLOR_ARGB,
-    0xFFE53935.toInt(),
-    0xFFFF8F00.toInt(),
-    0xFF00C853.toInt(),
-    0xFF00B8D4.toInt(),
-    0xFF2979FF.toInt(),
-    0xFF9C27B0.toInt()
+data class ModernAccentPreset(
+    val name: String,
+    val argb: Int
 )
+
+val ModernAccentPresets: List<ModernAccentPreset> = listOf(
+    ModernAccentPreset("Glacier", DEFAULT_HIGHLIGHT_COLOR_ARGB),
+    ModernAccentPreset("Cobalt", 0xFF5B8CFF.toInt()),
+    ModernAccentPreset("Mint", 0xFF2DD4BF.toInt()),
+    ModernAccentPreset("Volt", 0xFFA3E635.toInt()),
+    ModernAccentPreset("Amber", 0xFFF59E0B.toInt()),
+    ModernAccentPreset("Signal", 0xFFFF5C35.toInt()),
+    ModernAccentPreset("Rose", 0xFFF43F5E.toInt()),
+    ModernAccentPreset("Platinum", 0xFFE2E8F0.toInt())
+)
+
+fun resolveAccentPresetName(argb: Int): String? {
+    return ModernAccentPresets.firstOrNull { it.argb == argb }?.name
+}
 
 fun formatColorHex(argb: Int): String {
     return String.format("#%06X", 0xFFFFFF and argb)
@@ -99,23 +109,119 @@ fun HighlightColorWheelPicker(
 
     val liveColor = Color(selectedColorArgb)
     val isDefault = selectedColorArgb == DEFAULT_HIGHLIGHT_COLOR_ARGB
+    val matchedPresetName = resolveAccentPresetName(selectedColorArgb)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Interactive HSV Color Wheel
+        // Curated Modern Accent Grid (2 rows x 4 squared studio swatches)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "MODERN PALETTES",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            ModernAccentPresets.chunked(4).forEach { rowPresets ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowPresets.forEach { preset ->
+                        val isSelected = preset.argb == selectedColorArgb
+                        val presetColor = Color(preset.argb)
+                        Surface(
+                            shape = RoundedCornerShape(3.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 0.75.dp,
+                                color = if (isSelected) {
+                                    presetColor
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                }
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(3.dp))
+                                .clickable { onColorChange(preset.argb) }
+                                .testTag("color_preset_${formatColorHex(preset.argb).removePrefix("#")}")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 7.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(presetColor)
+                                )
+                                Text(
+                                    text = preset.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(
+            thickness = 0.75.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
+        )
+
+        // Custom Spectrum Wheel
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "CUSTOM SPECTRUM",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = matchedPresetName?.let { "$it · ${formatColorHex(selectedColorArgb)}" }
+                    ?: formatColorHex(selectedColorArgb),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
         Box(
             modifier = Modifier
-                .size(216.dp)
+                .size(192.dp)
                 .semantics { contentDescription = "Highlight color wheel" }
                 .testTag("highlight_color_wheel"),
             contentAlignment = Alignment.Center
         ) {
             Canvas(
                 modifier = Modifier
-                    .size(212.dp)
+                    .size(188.dp)
                     .pointerInput(Unit) {
                         fun updateFromOffset(offset: Offset) {
                             val cx = size.width / 2f
@@ -164,7 +270,6 @@ fun HighlightColorWheelPicker(
                 val radius = (min(size.width, size.height) / 2f) - 10f
                 val center = Offset(cx, cy)
 
-                // Hue sweep ring scaled by current brightness (value)
                 val sweepColors = listOf(
                     Color(AndroidColor.HSVToColor(floatArrayOf(0f, 1f, value))),
                     Color(AndroidColor.HSVToColor(floatArrayOf(60f, 1f, value))),
@@ -180,7 +285,6 @@ fun HighlightColorWheelPicker(
                     center = center
                 )
 
-                // Radial saturation blend from center (desaturated at current brightness) to edge
                 val centerNeutral = Color(AndroidColor.HSVToColor(floatArrayOf(0f, 0f, value)))
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -192,7 +296,6 @@ fun HighlightColorWheelPicker(
                     center = center
                 )
 
-                // Subtle hairline border around wheel
                 drawCircle(
                     color = Color.White.copy(alpha = 0.22f),
                     radius = radius,
@@ -200,15 +303,14 @@ fun HighlightColorWheelPicker(
                     style = Stroke(width = 1.5.dp.toPx())
                 )
 
-                // Floating selector knob at (hue, saturation)
                 val rad = hue * PI / 180.0
                 val knobX = cx + (cos(rad) * saturation * radius).toFloat()
                 val knobY = cy + (sin(rad) * saturation * radius).toFloat()
                 val knobCenter = Offset(knobX, knobY)
-                val knobRadius = 11.dp.toPx()
+                val knobRadius = 10.dp.toPx()
 
                 drawCircle(
-                    color = Color.Black.copy(alpha = 0.55f),
+                    color = Color.Black.copy(alpha = 0.6f),
                     radius = knobRadius + 2.5.dp.toPx(),
                     center = knobCenter
                 )
@@ -261,41 +363,7 @@ fun HighlightColorWheelPicker(
             )
         }
 
-        // Quick preset swatches
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            QuickAccentPresets.forEach { presetArgb ->
-                val isSelected = presetArgb == selectedColorArgb
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clickable { onColorChange(presetArgb) }
-                        .testTag("color_preset_${formatColorHex(presetArgb).removePrefix("#")}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (isSelected) 30.dp else 26.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color(presetArgb))
-                            .border(
-                                width = if (isSelected) 2.5.dp else 1.dp,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-                                },
-                                shape = RoundedCornerShape(3.dp)
-                            )
-                    )
-                }
-            }
-        }
-
-        // Active hex badge + Reset to #BC1140 button
+        // Active hex badge + Reset button
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -318,7 +386,8 @@ fun HighlightColorWheelPicker(
                             .background(liveColor)
                     )
                     Text(
-                        text = formatColorHex(selectedColorArgb),
+                        text = matchedPresetName?.let { "$it · ${formatColorHex(selectedColorArgb)}" }
+                            ?: formatColorHex(selectedColorArgb),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -332,7 +401,7 @@ fun HighlightColorWheelPicker(
                     modifier = Modifier.testTag("reset_highlight_color_button")
                 ) {
                     Text(
-                        text = "Reset (#BC1140)",
+                        text = "Reset (Glacier)",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
