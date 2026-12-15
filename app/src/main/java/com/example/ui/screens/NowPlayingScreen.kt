@@ -694,9 +694,13 @@ fun NowPlayingScreen(
                         Surface(
                             onClick = onTogglePlayPause,
                             shape = RoundedCornerShape(4.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            shadowElevation = 6.dp,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            border = BorderStroke(
+                                width = 1.1.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.68f)
+                            ),
+                            shadowElevation = 4.dp,
                             modifier = Modifier
                                 .size(58.dp)
                                 .testTag("now_playing_play_pause_button")
@@ -705,13 +709,14 @@ fun NowPlayingScreen(
                                 if (uiState.isPreparingTrack || uiState.transportState == TransportState.TRANSITIONING) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(24.dp),
-                                        strokeWidth = 2.5.dp,
-                                        color = MaterialTheme.colorScheme.onPrimary
+                                        strokeWidth = 2.2.dp,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 } else {
                                     Icon(
                                         imageVector = if (isPlaying) Icons.Sharp.Pause else Icons.Sharp.PlayArrow,
                                         contentDescription = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(30.dp)
                                     )
                                 }

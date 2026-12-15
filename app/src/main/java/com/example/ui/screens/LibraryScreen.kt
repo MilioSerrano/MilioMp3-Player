@@ -118,6 +118,7 @@ import com.example.ui.components.AddTracksToPlaylistDialog
 import com.example.ui.components.AlbumArtworkImage
 import com.example.ui.components.ArtistWordmarkOrTitle
 import com.example.ui.components.CoverShowcaseItem
+import com.example.ui.components.collectDistinctAlbumCoverPaths
 import com.example.ui.components.CoverSlideshowView
 import com.example.ui.components.CoverTileGridView
 import com.example.ui.components.DeletePlaylistConfirmDialog
@@ -511,31 +512,38 @@ fun LibraryScreen(
                 ) {
                     LibraryFilterTab.entries.forEach { tab ->
                         val selected = uiState.filterTab == tab
-                        Box(
+                        Surface(
+                            onClick = { onFilterTabChange(tab) },
+                            shape = RoundedCornerShape(2.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                            } else {
+                                Color.Transparent
+                            },
+                            border = if (selected) {
+                                BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.58f))
+                            } else {
+                                null
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 32.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary
-                                    else Color.Transparent
-                                )
-                                .clickable { onFilterTabChange(tab) }
-                                .testTag("filter_tab_${tab.name.lowercase()}"),
-                            contentAlignment = Alignment.Center
+                                .testTag("filter_tab_${tab.name.lowercase()}")
                         ) {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 5.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -765,7 +773,8 @@ fun LibraryScreen(
                             showCreatePlaylistDialog = true
                         },
                         shape = RoundedCornerShape(3.dp),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f),
+                        border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.58f)),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 30.dp)
                             .testTag("create_playlist_button")
@@ -778,13 +787,13 @@ fun LibraryScreen(
                             Icon(
                                 imageVector = Icons.Sharp.Add,
                                 contentDescription = stringResource(R.string.cd_create_playlist),
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = "New",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1
                             )
                         }
@@ -1206,12 +1215,14 @@ fun LibraryScreen(
                             val showcaseItems = artistGroups.map { (name, groupTracks) ->
                                 val hasCurrent = currentTrackId != null &&
                                     groupTracks.any { it.id == currentTrackId }
+                                val coverPaths = collectDistinctAlbumCoverPaths(groupTracks)
                                 CoverShowcaseItem(
                                     key = "artist_$name",
                                     title = name,
                                     subtitle = "",
                                     badgeText = null,
-                                    albumArtPath = groupTracks.firstNotNullOfOrNull { it.albumArtPath },
+                                    albumArtPath = coverPaths.firstOrNull(),
+                                    albumArtPaths = coverPaths,
                                     isCurrent = hasCurrent,
                                     isPlaying = hasCurrent && uiState.transportState == TransportState.PLAYING,
                                     isArtistFallback = true,
@@ -1419,8 +1430,9 @@ fun LibraryScreen(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(3.dp),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f),
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                            border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.58f)),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .defaultMinSize(minHeight = 28.dp)
@@ -1438,6 +1450,7 @@ fun LibraryScreen(
                                                 Icon(
                                                     imageVector = Icons.Sharp.PlayArrow,
                                                     contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(13.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(3.dp))
@@ -1594,8 +1607,9 @@ fun LibraryScreen(
                                             ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(3.dp),
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f),
+                                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                                    border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.58f)),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .defaultMinSize(minHeight = 28.dp)
@@ -1613,6 +1627,7 @@ fun LibraryScreen(
                                                         Icon(
                                                             imageVector = Icons.Sharp.PlayArrow,
                                                             contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.primary,
                                                             modifier = Modifier.size(13.dp)
                                                         )
                                                         Spacer(modifier = Modifier.width(3.dp))
@@ -1978,6 +1993,11 @@ private fun EmptyLibraryOnboarding(
                     Button(
                         onClick = onConnectFolder,
                         shape = RoundedCornerShape(3.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1987,6 +2007,7 @@ private fun EmptyLibraryOnboarding(
                         Icon(
                             imageVector = Icons.Sharp.FolderOpen,
                             contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(7.dp))
@@ -2448,9 +2469,16 @@ private fun GroupedCollectionList(
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (coverArt != null) {
+                    val artistCoverPaths = if (isArtist) {
+                        collectDistinctAlbumCoverPaths(groupTracks)
+                    } else {
+                        listOfNotNull(coverArt)
+                    }
+                    if (artistCoverPaths.isNotEmpty()) {
                         AlbumArtworkImage(
-                            albumArtPath = coverArt,
+                            albumArtPath = artistCoverPaths.first(),
+                            albumArtPaths = artistCoverPaths,
+                            seedKey = "group_${isArtist}_$name",
                             size = thumbSize,
                             cornerRadius = 2.dp
                         )

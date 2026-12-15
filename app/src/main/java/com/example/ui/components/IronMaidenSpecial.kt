@@ -455,9 +455,10 @@ fun IronMaidenArtistHubBanner(
                     Button(
                         onClick = onPlayChronological,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            contentColor = MaterialTheme.colorScheme.onSurface
                         ),
+                        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                         shape = RoundedCornerShape(3.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier
@@ -468,6 +469,7 @@ fun IronMaidenArtistHubBanner(
                         Icon(
                             imageVector = Icons.Sharp.History,
                             contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))

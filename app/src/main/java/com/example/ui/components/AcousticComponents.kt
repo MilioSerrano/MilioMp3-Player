@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -40,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,9 +50,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,26 +73,274 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
 import com.example.model.LocalTrack
 import com.example.model.TransportState
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.random.Random
+
+fun collectDistinctAlbumCoverPaths(tracks: List<LocalTrack>): List<String> {
+    val byAlbum = LinkedHashMap<String, String>()
+    tracks.forEach { track ->
+        val art = track.albumArtPath?.takeIf(String::isNotBlank) ?: return@forEach
+        val albumKey = "${track.artist.trim().lowercase()}::${track.album.trim().lowercase()}"
+        if (!byAlbum.containsKey(albumKey)) {
+            byAlbum[albumKey] = art
+        }
+    }
+    return byAlbum.values.distinct()
+}
+
+private val CoverScrollEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+@Composable
+fun CyclingArtworkLayers(
+    coverPaths: List<String>,
+    seedKey: String = "",
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    fallbackContent: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val distinctPaths = remember(coverPaths) {
+        coverPaths.mapNotNull { it.takeIf(String::isNotBlank) }.distinct()
+    }
+
+    if (distinctPaths.isEmpty()) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            fallbackContent()
+        }
+        return
+    }
+
+    if (distinctPaths.size == 1) {
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(File(distinctPaths[0]))
+                .crossfade(true)
+                .build(),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            fallback = painterResource(R.drawable.img_album_fallback_1797030734400),
+            error = painterResource(R.drawable.img_album_fallback_1797030734400),
+            modifier = modifier
+        )
+        return
+    }
+
+    val initialIndex = remember(distinctPaths, seedKey) {
+        val seed = (seedKey.hashCode().toLong() * 31L) xor distinctPaths.size.toLong()
+        Random(seed).nextInt(distinctPaths.size)
+    }
+
+    var slotAPath by remember(distinctPaths) { mutableStateOf(distinctPaths[initialIndex]) }
+    var slotBPath by remember(distinctPaths) { mutableStateOf<String?>(null) }
+    var slotALoaded by remember(distinctPaths) { mutableStateOf(true) }
+    var slotBLoaded by remember(distinctPaths) { mutableStateOf(false) }
+    var frontIsB by remember(distinctPaths) { mutableStateOf(false) }
+    val scrollProgress = remember(distinctPaths) { Animatable(1f) }
+
+    LaunchedEffect(distinctPaths, seedKey) {
+        val rng = Random((seedKey.hashCode().toLong() * 131L) xor System.nanoTime())
+        // Stagger initial scroll so neighboring tiles glide at organic, unsynchronized rhythms
+        delay(rng.nextLong(1000L, 3400L))
+
+        val bag = mutableListOf<String>()
+        while (true) {
+            val activePath = if (frontIsB) slotBPath ?: slotAPath else slotAPath
+            if (bag.isEmpty()) {
+                bag.addAll(distinctPaths.shuffled(rng))
+                if (bag.size > 1 && bag.first() == activePath) {
+                    val swapIdx = rng.nextInt(1, bag.size)
+                    val tmp = bag[0]
+                    bag[0] = bag[swapIdx]
+                    bag[swapIdx] = tmp
+                }
+            }
+            val nextPath = bag.removeAt(0)
+            if (nextPath != activePath) {
+                if (!frontIsB) {
+                    // Preload next cover into hidden Slot B while Slot A stays visible
+                    if (slotBPath == nextPath) {
+                        slotBLoaded = true
+                    } else {
+                        slotBLoaded = false
+                        slotBPath = nextPath
+                    }
+                    val ready = withTimeoutOrNull(3000L) {
+                        snapshotFlow { slotBLoaded }.first { it }
+                    } == true
+                    if (ready) {
+                        scrollProgress.snapTo(0f)
+                        frontIsB = true
+                        scrollProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 740, easing = CoverScrollEasing)
+                        )
+                    }
+                } else {
+                    // Preload next cover into hidden Slot A while Slot B stays visible
+                    if (slotAPath == nextPath) {
+                        slotALoaded = true
+                    } else {
+                        slotALoaded = false
+                        slotAPath = nextPath
+                    }
+                    val ready = withTimeoutOrNull(3000L) {
+                        snapshotFlow { slotALoaded }.first { it }
+                    } == true
+                    if (ready) {
+                        scrollProgress.snapTo(0f)
+                        frontIsB = false
+                        scrollProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 740, easing = CoverScrollEasing)
+                        )
+                    }
+                }
+            }
+            delay(rng.nextLong(2600L, 4800L))
+        }
+    }
+
+    Box(modifier = modifier.clipToBounds()) {
+        val p = scrollProgress.value
+
+        // Slot A
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(File(slotAPath))
+                .crossfade(false)
+                .build(),
+            contentDescription = if (!frontIsB) contentDescription else null,
+            contentScale = ContentScale.Crop,
+            fallback = painterResource(R.drawable.img_album_fallback_1797030734400),
+            error = painterResource(R.drawable.img_album_fallback_1797030734400),
+            onSuccess = { slotALoaded = true },
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(if (!frontIsB) 1f else 0f)
+                .graphicsLayer {
+                    if (!frontIsB) {
+                        // Incoming / Active on top
+                        translationX = size.width * (1f - p)
+                        val scale = 1.05f - 0.05f * p
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f
+                    } else if (p < 1f) {
+                        // Outgoing receding with smooth parallax depth
+                        translationX = -size.width * 0.36f * p
+                        val scale = 1f - 0.06f * p
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f - 0.32f * p
+                    } else {
+                        // Resting hidden behind Slot B while preloading next cover
+                        translationX = 0f
+                        scaleX = 1f
+                        scaleY = 1f
+                        alpha = 0f
+                    }
+                }
+        )
+
+        // Slot B
+        slotBPath?.let { pathB ->
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(File(pathB))
+                    .crossfade(false)
+                    .build(),
+                contentDescription = if (frontIsB) contentDescription else null,
+                contentScale = ContentScale.Crop,
+                fallback = painterResource(R.drawable.img_album_fallback_1797030734400),
+                error = painterResource(R.drawable.img_album_fallback_1797030734400),
+                onSuccess = { slotBLoaded = true },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(if (frontIsB) 1f else 0f)
+                    .graphicsLayer {
+                        if (frontIsB) {
+                            // Incoming / Active on top
+                            translationX = size.width * (1f - p)
+                            val scale = 1.05f - 0.05f * p
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f
+                        } else if (p < 1f) {
+                            // Outgoing receding with smooth parallax depth
+                            translationX = -size.width * 0.36f * p
+                            val scale = 1f - 0.06f * p
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - 0.32f * p
+                        } else {
+                            // Resting hidden behind Slot A while preloading next cover
+                            translationX = 0f
+                            scaleX = 1f
+                            scaleY = 1f
+                            alpha = 0f
+                        }
+                    }
+            )
+        }
+
+        // Subtle moving leading-edge shadow during active cover scroll
+        if (p > 0.01f && p < 0.99f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(2f)
+                    .graphicsLayer {
+                        translationX = size.width * (1f - p) - 14.dp.toPx()
+                    }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(14.dp)
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.42f * (1f - p * 0.4f))
+                                )
+                            )
+                        )
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun AlbumArtworkImage(
     albumArtPath: String?,
     size: Dp,
     cornerRadius: Dp = 2.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    albumArtPaths: List<String> = emptyList(),
+    seedKey: String = ""
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val context = LocalContext.current
+    val resolvedPaths = remember(albumArtPath, albumArtPaths) {
+        if (albumArtPaths.isNotEmpty()) {
+            albumArtPaths
+        } else {
+            listOfNotNull(albumArtPath?.takeIf(String::isNotBlank))
+        }
+    }
     Box(
         modifier = modifier
             .size(size)
@@ -95,19 +348,12 @@ fun AlbumArtworkImage(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center
     ) {
-        if (!albumArtPath.isNullOrBlank()) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(File(albumArtPath))
-                    .crossfade(true)
-                    .build(),
-                contentDescription = stringResource(R.string.cd_album_art),
-                contentScale = ContentScale.Crop,
-                fallback = painterResource(R.drawable.img_album_fallback_1797030734400),
-                error = painterResource(R.drawable.img_album_fallback_1797030734400),
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
+        CyclingArtworkLayers(
+            coverPaths = resolvedPaths,
+            seedKey = seedKey,
+            contentDescription = stringResource(R.string.cd_album_art),
+            modifier = Modifier.fillMaxSize()
+        ) {
             Image(
                 painter = painterResource(R.drawable.img_album_fallback_1797030734400),
                 contentDescription = stringResource(R.string.cd_album_art),
@@ -412,14 +658,19 @@ fun MiniPlayerBar(
                         Surface(
                             onClick = onTogglePlayPause,
                             shape = RoundedCornerShape(3.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            border = BorderStroke(
+                                width = 0.9.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                            ),
                             modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = if (isPlaying) Icons.Sharp.Pause else Icons.Sharp.PlayArrow,
                                     contentDescription = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }

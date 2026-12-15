@@ -41,6 +41,7 @@ import androidx.compose.material.icons.sharp.Search
 import androidx.compose.material.icons.sharp.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -145,6 +146,11 @@ fun PlaylistsOverviewSection(
                     Button(
                         onClick = onCreatePlaylistClick,
                         shape = RoundedCornerShape(3.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 44.dp)
                             .testTag("empty_create_playlist_button")
@@ -152,6 +158,7 @@ fun PlaylistsOverviewSection(
                         Icon(
                             imageVector = Icons.Sharp.Add,
                             contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -173,10 +180,7 @@ fun PlaylistsOverviewSection(
             val resolvedTracks = uiState.resolvePlaylistTracks(playlist)
             val totalMs = resolvedTracks.sumOf { it.durationMs }
             val yearSpan = uiState.resolvePlaylistYearSpan(playlist)
-            val coverPaths = resolvedTracks
-                .mapNotNull { it.albumArtPath }
-                .distinct()
-                .take(4)
+            val coverPaths = collectDistinctAlbumCoverPaths(resolvedTracks)
             var menuExpanded by remember { mutableStateOf(false) }
 
             Surface(
@@ -349,7 +353,7 @@ fun PlaylistDetailSection(
     val allResolvedTracks = uiState.resolvePlaylistTracks(playlist)
     val totalMs = allResolvedTracks.sumOf { it.durationMs }
     val yearSpan = uiState.resolvePlaylistYearSpan(playlist)
-    val coverPaths = allResolvedTracks.mapNotNull { it.albumArtPath }.distinct().take(4)
+    val coverPaths = collectDistinctAlbumCoverPaths(allResolvedTracks)
     val canReorder = uiState.playlistTrackSortOrder == PlaylistTrackSortOrder.CUSTOM &&
         uiState.searchQuery.isBlank() &&
         !uiState.showFavoritesOnly
@@ -427,15 +431,23 @@ fun PlaylistDetailSection(
                         Surface(
                             shape = RoundedCornerShape(3.dp),
                             color = if (tracks.isNotEmpty()) {
-                                MaterialTheme.colorScheme.primary
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerHighest
                             },
                             contentColor = if (tracks.isNotEmpty()) {
-                                MaterialTheme.colorScheme.onPrimary
+                                MaterialTheme.colorScheme.onSurface
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             },
+                            border = BorderStroke(
+                                width = 0.85.dp,
+                                color = if (tracks.isNotEmpty()) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.58f)
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                }
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 28.dp)
@@ -455,6 +467,11 @@ fun PlaylistDetailSection(
                                 Icon(
                                     imageVector = Icons.Sharp.PlayArrow,
                                     contentDescription = null,
+                                    tint = if (tracks.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    },
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
@@ -588,11 +605,17 @@ fun PlaylistDetailSection(
                             Button(
                                 onClick = onAddTracksClick,
                                 shape = RoundedCornerShape(3.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                                 modifier = Modifier.testTag("playlist_empty_add_tracks_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Sharp.PlaylistAdd,
                                     contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -819,51 +842,21 @@ fun PlaylistCoverMosaic(
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center
     ) {
-        when {
-            coverPaths.isEmpty() -> {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Sharp.QueueMusic,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                    modifier = Modifier.size(size * 0.48f)
-                )
-            }
-            coverPaths.size < 4 -> {
-                AlbumArtworkImage(
-                    albumArtPath = coverPaths.first(),
-                    size = size,
-                    cornerRadius = 2.dp
-                )
-            }
-            else -> {
-                val cellSize = size / 2
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(modifier = Modifier.weight(1f)) {
-                        AlbumArtworkImage(
-                            albumArtPath = coverPaths[0],
-                            size = cellSize,
-                            cornerRadius = 0.dp
-                        )
-                        AlbumArtworkImage(
-                            albumArtPath = coverPaths[1],
-                            size = cellSize,
-                            cornerRadius = 0.dp
-                        )
-                    }
-                    Row(modifier = Modifier.weight(1f)) {
-                        AlbumArtworkImage(
-                            albumArtPath = coverPaths[2],
-                            size = cellSize,
-                            cornerRadius = 0.dp
-                        )
-                        AlbumArtworkImage(
-                            albumArtPath = coverPaths[3],
-                            size = cellSize,
-                            cornerRadius = 0.dp
-                        )
-                    }
-                }
-            }
+        if (coverPaths.isEmpty()) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Sharp.QueueMusic,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                modifier = Modifier.size(size * 0.48f)
+            )
+        } else {
+            AlbumArtworkImage(
+                albumArtPath = coverPaths.first(),
+                albumArtPaths = coverPaths,
+                seedKey = "playlist_${coverPaths.joinToString("|")}",
+                size = size,
+                cornerRadius = 2.dp
+            )
         }
     }
 }
@@ -918,6 +911,18 @@ fun PlaylistEditorDialog(
                 },
                 enabled = name.trim().isNotEmpty(),
                 shape = RoundedCornerShape(3.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                border = BorderStroke(
+                    width = 0.9.dp,
+                    color = if (name.trim().isNotEmpty()) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                    } else {
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    }
+                ),
                 modifier = Modifier.testTag("save_playlist_confirm_button")
             ) {
                 Text(if (isEditing) "Save" else "Create")
@@ -1112,6 +1117,18 @@ fun AddTracksToPlaylistDialog(
                 },
                 enabled = selectedIds.isNotEmpty(),
                 shape = RoundedCornerShape(3.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                border = BorderStroke(
+                    width = 0.9.dp,
+                    color = if (selectedIds.isNotEmpty()) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                    } else {
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    }
+                ),
                 modifier = Modifier.testTag("confirm_add_tracks_to_playlist")
             ) {
                 Text("Add (${selectedIds.size})")

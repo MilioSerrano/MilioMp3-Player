@@ -29,6 +29,7 @@ import androidx.compose.material.icons.sharp.VisibilityOff
 import androidx.compose.material.icons.sharp.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -179,14 +180,14 @@ fun NasRepositoryDialog(
                             Surface(
                                 shape = RoundedCornerShape(2.dp),
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerHigh
                                 },
                                 border = BorderStroke(
-                                    width = 0.75.dp,
+                                    width = if (selected) 0.9.dp else 0.75.dp,
                                     color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
                                     } else {
                                         MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                                     }
@@ -201,7 +202,7 @@ fun NasRepositoryDialog(
                                     text = option.label,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     },
@@ -504,6 +505,11 @@ fun NasRepositoryDialog(
                 },
                 enabled = !isTesting,
                 shape = RoundedCornerShape(3.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                 modifier = Modifier.testTag("nas_save_button")
             ) {
                 Text(if (isEditing) "Save & Rescan" else "Connect & Scan")

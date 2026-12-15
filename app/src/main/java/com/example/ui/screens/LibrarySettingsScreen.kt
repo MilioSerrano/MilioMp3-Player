@@ -43,6 +43,7 @@ import androidx.compose.material.icons.sharp.Palette
 import androidx.compose.material.icons.sharp.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -525,6 +526,11 @@ fun LibrarySettingsScreen(
                             Button(
                                 onClick = onConnectFolder,
                                 shape = RoundedCornerShape(3.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -534,6 +540,7 @@ fun LibrarySettingsScreen(
                                 Icon(
                                     imageVector = Icons.Sharp.CreateNewFolder,
                                     contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))

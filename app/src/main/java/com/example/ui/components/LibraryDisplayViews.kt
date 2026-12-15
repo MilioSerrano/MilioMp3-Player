@@ -106,6 +106,7 @@ data class CoverShowcaseItem(
     val subtitle: String,
     val badgeText: String? = null,
     val albumArtPath: String?,
+    val albumArtPaths: List<String> = listOfNotNull(albumArtPath?.takeIf(String::isNotBlank)),
     val isCurrent: Boolean,
     val isPlaying: Boolean,
     val isArtistFallback: Boolean = false,
@@ -149,30 +150,37 @@ fun DisplayModeToggleRow(
                     LibraryDisplayMode.SLIDESHOW -> stringResource(R.string.cd_view_slideshow)
                 }
 
-                Box(
+                Surface(
+                    onClick = { onSelectMode(mode) },
+                    shape = RoundedCornerShape(2.dp),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    border = if (selected) {
+                        BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.58f))
+                    } else {
+                        null
+                    },
                     modifier = Modifier
                         .defaultMinSize(minWidth = 30.dp, minHeight = 30.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainerLow
-                        )
-                        .clickable { onSelectMode(mode) }
-                        .testTag("display_mode_${mode.name.lowercase()}"),
-                    contentAlignment = Alignment.Center
+                        .testTag("display_mode_${mode.name.lowercase()}")
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = contentDesc,
-                        tint = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier
-                            .padding(horizontal = 7.dp, vertical = 5.dp)
-                            .size(16.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = contentDesc,
+                            tint = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier
+                                .padding(horizontal = 7.dp, vertical = 5.dp)
+                                .size(16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -183,26 +191,27 @@ fun DisplayModeToggleRow(
 fun ResponsiveAlbumArtwork(
     albumArtPath: String?,
     isArtistFallback: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    albumArtPaths: List<String> = emptyList(),
+    seedKey: String = ""
 ) {
-    val context = LocalContext.current
+    val resolvedPaths = remember(albumArtPath, albumArtPaths) {
+        if (albumArtPaths.isNotEmpty()) {
+            albumArtPaths
+        } else {
+            listOfNotNull(albumArtPath?.takeIf(String::isNotBlank))
+        }
+    }
     Box(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center
     ) {
-        if (!albumArtPath.isNullOrBlank()) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(File(albumArtPath))
-                    .crossfade(true)
-                    .build(),
-                contentDescription = stringResource(R.string.cd_album_art),
-                contentScale = ContentScale.Crop,
-                fallback = painterResource(R.drawable.img_album_fallback_1797030734400),
-                error = painterResource(R.drawable.img_album_fallback_1797030734400),
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
+        CyclingArtworkLayers(
+            coverPaths = resolvedPaths,
+            seedKey = seedKey,
+            contentDescription = stringResource(R.string.cd_album_art),
+            modifier = Modifier.fillMaxSize()
+        ) {
             Image(
                 painter = painterResource(R.drawable.img_album_fallback_1797030734400),
                 contentDescription = stringResource(R.string.cd_album_art),
@@ -278,8 +287,9 @@ fun CoverTileGridView(
                 if (onPlayAll != null) {
                     Surface(
                         shape = RoundedCornerShape(3.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.58f)),
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 28.dp)
@@ -297,6 +307,7 @@ fun CoverTileGridView(
                             Icon(
                                 imageVector = Icons.Sharp.PlayArrow,
                                 contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(3.dp))
@@ -407,6 +418,8 @@ private fun CoverTileCard(
             ) {
                 ResponsiveAlbumArtwork(
                     albumArtPath = item.albumArtPath,
+                    albumArtPaths = item.albumArtPaths,
+                    seedKey = item.key,
                     isArtistFallback = item.isArtistFallback,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -474,15 +487,17 @@ private fun CoverTileCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(3.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shadowElevation = 6.dp,
+                        color = MaterialTheme.colorScheme.background.copy(alpha = 0.78f),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.68f)),
+                        shadowElevation = 4.dp,
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Sharp.PlayArrow,
                                 contentDescription = stringResource(R.string.cd_play),
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -704,6 +719,8 @@ fun CoverSlideshowView(
                     Box(modifier = Modifier.fillMaxSize()) {
                         ResponsiveAlbumArtwork(
                             albumArtPath = item.albumArtPath,
+                            albumArtPaths = item.albumArtPaths,
+                            seedKey = item.key,
                             isArtistFallback = item.isArtistFallback,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -1056,8 +1073,9 @@ fun CoverSlideshowView(
             ) {
                 Surface(
                     shape = RoundedCornerShape(3.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.62f)),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 28.dp)
                         .clip(RoundedCornerShape(3.dp))
@@ -1072,6 +1090,7 @@ fun CoverSlideshowView(
                         Icon(
                             imageVector = Icons.Sharp.PlayArrow,
                             contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
