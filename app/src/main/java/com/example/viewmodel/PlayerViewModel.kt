@@ -930,7 +930,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val key = normalizeFavoriteKey(artistName)
         if (key.isEmpty()) return
         val state = _uiState.value
-        val updatedArtists = if (key in state.favoriteArtistKeys) {
+        val wasFavorite = key in state.favoriteArtistKeys
+        val updatedArtists = if (wasFavorite) {
             state.favoriteArtistKeys - key
         } else {
             state.favoriteArtistKeys + key
@@ -939,9 +940,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             artistKeys = updatedArtists,
             albumKeys = state.favoriteAlbumKeys,
             trackIds = state.favoriteTrackIds,
-            trackSignatures = state.favoriteTrackSignatures
+            trackSignatures = state.favoriteTrackSignatures,
+            playlists = state.playlists
         )
-        _uiState.update { it.copy(favoriteArtistKeys = updatedArtists) }
+        _uiState.update {
+            it.copy(
+                favoriteArtistKeys = updatedArtists,
+                statusMessage = if (wasFavorite) {
+                    "Removed \"$artistName\" from Favourites"
+                } else {
+                    "Added \"$artistName\" to Favourites"
+                }
+            )
+        }
         persistFavoritesSnapshot(snapshot)
     }
 
@@ -949,7 +960,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val key = normalizeFavoriteKey(albumName)
         if (key.isEmpty()) return
         val state = _uiState.value
-        val updatedAlbums = if (key in state.favoriteAlbumKeys) {
+        val wasFavorite = key in state.favoriteAlbumKeys
+        val updatedAlbums = if (wasFavorite) {
             state.favoriteAlbumKeys - key
         } else {
             state.favoriteAlbumKeys + key
@@ -958,9 +970,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             artistKeys = state.favoriteArtistKeys,
             albumKeys = updatedAlbums,
             trackIds = state.favoriteTrackIds,
-            trackSignatures = state.favoriteTrackSignatures
+            trackSignatures = state.favoriteTrackSignatures,
+            playlists = state.playlists
         )
-        _uiState.update { it.copy(favoriteAlbumKeys = updatedAlbums) }
+        _uiState.update {
+            it.copy(
+                favoriteAlbumKeys = updatedAlbums,
+                statusMessage = if (wasFavorite) {
+                    "Removed \"$albumName\" from Favourites"
+                } else {
+                    "Added \"$albumName\" to Favourites"
+                }
+            )
+        }
         persistFavoritesSnapshot(snapshot)
     }
 
@@ -998,16 +1020,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
+        val trackLabel = matchedTrack?.title ?: "Track"
         val snapshot = FavoritesSnapshot(
             artistKeys = state.favoriteArtistKeys,
             albumKeys = state.favoriteAlbumKeys,
             trackIds = updatedTrackIds,
-            trackSignatures = updatedSignatures
+            trackSignatures = updatedSignatures,
+            playlists = state.playlists
         )
         _uiState.update {
             it.copy(
                 favoriteTrackIds = updatedTrackIds,
-                favoriteTrackSignatures = updatedSignatures
+                favoriteTrackSignatures = updatedSignatures,
+                statusMessage = if (currentlyFavorite) {
+                    "Removed \"$trackLabel\" from Favourites"
+                } else {
+                    "Added \"$trackLabel\" to Favourites"
+                }
             )
         }
         persistFavoritesSnapshot(snapshot)

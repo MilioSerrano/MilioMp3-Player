@@ -1,9 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,13 +41,10 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.ViewCarousel
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -66,8 +65,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -258,9 +259,9 @@ fun CoverTileGridView(
         modifier = modifier
             .fillMaxWidth()
             .testTag("library_tiles_grid"),
-        contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(top = 2.dp, bottom = bottomPadding),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         if (onPlayAll != null || onShuffleAll != null) {
             item(
@@ -270,56 +271,75 @@ fun CoverTileGridView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(bottom = 1.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (onPlayAll != null) {
-                        Button(
-                            onClick = onPlayAll,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minWidth = 1.dp, minHeight = 36.dp)
+                                .defaultMinSize(minHeight = 32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onPlayAll)
                                 .testTag("tiles_play_all_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "Play All",
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Play All",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                     if (onShuffleAll != null) {
-                        OutlinedButton(
-                            onClick = onShuffleAll,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minWidth = 1.dp, minHeight = 36.dp)
+                                .defaultMinSize(minHeight = 32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onShuffleAll)
                                 .testTag("tiles_shuffle_all_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Shuffle,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = shuffleAllLabel ?: "Shuffle",
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Shuffle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = shuffleAllLabel ?: "Shuffle",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -332,29 +352,39 @@ fun CoverTileGridView(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CoverTileCard(
     item: CoverShowcaseItem
 ) {
+    val haptic = LocalHapticFeedback.current
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (item.isCurrent) {
             MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
         border = BorderStroke(
-            width = if (item.isCurrent) 1.25.dp else 0.75.dp,
-            color = if (item.isCurrent) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-            } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)
+            width = if (item.isCurrent || item.isFavorite) 1.25.dp else 0.75.dp,
+            color = when {
+                item.isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.78f)
+                item.isFavorite -> MaterialTheme.colorScheme.primary.copy(alpha = 0.62f)
+                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)
             }
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = item.onOpenOrPlay)
+            .clip(RoundedCornerShape(12.dp))
+            .combinedClickable(
+                onClick = item.onOpenOrPlay,
+                onLongClick = item.onToggleFavorite?.let { toggleFav ->
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        toggleFav()
+                    }
+                }
+            )
             .testTag("tile_card_${item.key.hashCode()}")
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -420,49 +450,6 @@ private fun CoverTileCard(
                     }
                 }
 
-                // Favourite toggle button at bottom-start with 48dp accessible touch target
-                item.onToggleFavorite?.let { toggleFav ->
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(2.dp)
-                            .minimumInteractiveComponentSize()
-                            .clickable(onClick = toggleFav)
-                            .testTag("tile_favorite_${item.key.hashCode()}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.76f),
-                            border = BorderStroke(
-                                width = 0.75.dp,
-                                color = if (item.isFavorite) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                                } else {
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                                }
-                            ),
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                MetalHornsIcon(
-                                    filled = item.isFavorite,
-                                    contentDescription = stringResource(
-                                        if (item.isFavorite) R.string.cd_favorite_remove
-                                        else R.string.cd_favorite_add
-                                    ),
-                                    tint = if (item.isFavorite) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
                 // Quick Play circular button with 48dp accessible touch target
                 Box(
                     modifier = Modifier
@@ -494,7 +481,10 @@ private fun CoverTileCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 9.dp)
+                    .padding(
+                        horizontal = 9.dp,
+                        vertical = if (item.subtitle.isNotBlank()) 8.dp else 7.dp
+                    )
             ) {
                 if (item.isArtistFallback && !item.artistLogoPath.isNullOrBlank()) {
                     ArtistWordmarkOrTitle(
@@ -503,7 +493,7 @@ private fun CoverTileCard(
                         logoHeight = 18.dp,
                         maxLogoWidth = 148.dp,
                         textStyle = MaterialTheme.typography.titleSmall,
-                        textColor = if (item.isCurrent) {
+                        textColor = if (item.isCurrent || item.isFavorite) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurface
@@ -514,7 +504,7 @@ private fun CoverTileCard(
                     Text(
                         text = item.title,
                         style = MaterialTheme.typography.titleSmall,
-                        color = if (item.isCurrent) {
+                        color = if (item.isCurrent || item.isFavorite) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurface
@@ -523,19 +513,22 @@ private fun CoverTileCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = item.subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (item.subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = item.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CoverSlideshowView(
     items: List<CoverShowcaseItem>,
@@ -592,7 +585,7 @@ fun CoverSlideshowView(
     ) {
         val availableWidth = maxWidth
         val availableHeight = maxHeight
-        val reservedVerticalSpace = if (onShuffleAll != null) 236.dp else 196.dp
+        val reservedVerticalSpace = if (onShuffleAll != null) 202.dp else 166.dp
         val targetCoverSize = minOf(
             availableWidth - 76.dp,
             (availableHeight - reservedVerticalSpace).coerceAtLeast(168.dp),
@@ -638,6 +631,7 @@ fun CoverSlideshowView(
                     .testTag("slideshow_pager")
             ) { page ->
                 val item = items[page]
+                val haptic = LocalHapticFeedback.current
                 val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
                     .coerceIn(-1.5f, 1.5f)
                 val absOffset = abs(pageOffset).coerceIn(0f, 1f)
@@ -647,11 +641,11 @@ fun CoverSlideshowView(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shadowElevation = lerp(4f, 18f, 1f - absOffset).dp,
                     border = BorderStroke(
-                        width = if (item.isCurrent) 1.5.dp else 0.9.dp,
-                        color = if (item.isCurrent) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                        width = if (item.isCurrent || item.isFavorite) 1.5.dp else 0.9.dp,
+                        color = when {
+                            item.isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                            item.isFavorite -> MaterialTheme.colorScheme.primary.copy(alpha = 0.68f)
+                            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
                         }
                     ),
                     modifier = Modifier
@@ -666,16 +660,24 @@ fun CoverSlideshowView(
                             cameraDistance = 14f * density
                         }
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable {
-                            if (page != pagerState.currentPage) {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(page)
+                        .combinedClickable(
+                            onClick = {
+                                if (page != pagerState.currentPage) {
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(page)
+                                    }
+                                } else {
+                                    onPageChanged(page)
+                                    item.onOpenOrPlay()
                                 }
-                            } else {
-                                onPageChanged(page)
-                                item.onOpenOrPlay()
+                            },
+                            onLongClick = item.onToggleFavorite?.let { toggleFav ->
+                                {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    toggleFav()
+                                }
                             }
-                        }
+                        )
                         .testTag("slideshow_card_$page")
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -727,27 +729,6 @@ fun CoverSlideshowView(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
-                            }
-                        }
-
-                        if (item.isFavorite) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.background.copy(alpha = 0.80f),
-                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(10.dp)
-                                    .size(30.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    MetalHornsIcon(
-                                        filled = true,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
                             }
                         }
                     }
@@ -884,175 +865,138 @@ fun CoverSlideshowView(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = activeItem.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (activeItem.subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = activeItem.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Action row for the active slide
+            // Compact action row for the active slide (tap cover to open tracks)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp)
-                    .padding(horizontal = 16.dp),
+                    .widthIn(max = 310.dp)
+                    .padding(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = activeItem.onPlay,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minWidth = 1.dp, minHeight = 42.dp)
+                        .defaultMinSize(minHeight = 34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = activeItem.onPlay)
                         .testTag("slideshow_play_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = "Play",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = activeItem.onShuffleOrQueue,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minWidth = 1.dp, minHeight = 42.dp)
-                        .testTag("slideshow_secondary_button")
-                ) {
-                    Icon(
-                        imageVector = if (activeItem.secondaryIsQueue) {
-                            Icons.AutoMirrored.Filled.QueueMusic
-                        } else {
-                            Icons.Filled.Shuffle
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = if (activeItem.secondaryIsQueue) "Queue" else "Shuffle",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-
-                if (activeItem.canDrillDown) {
-                    OutlinedButton(
-                        onClick = {
-                            onPageChanged(activeIndex)
-                            activeItem.onOpenOrPlay()
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                    Row(
                         modifier = Modifier
-                            .defaultMinSize(minWidth = 1.dp, minHeight = 42.dp)
-                            .testTag("slideshow_open_button")
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.LibraryMusic,
+                            imageVector = Icons.Filled.PlayArrow,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
-                        Spacer(modifier = Modifier.width(5.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Tracks",
-                            style = MaterialTheme.typography.labelLarge
+                            text = "Play",
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
                         )
                     }
                 }
 
-                activeItem.onToggleFavorite?.let { toggleFav ->
-                    Surface(
-                        onClick = toggleFav,
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (activeItem.isFavorite) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f)
-                        },
-                        border = BorderStroke(
-                            width = 0.85.dp,
-                            color = if (activeItem.isFavorite) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                            } else {
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
-                            }
-                        ),
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = activeItem.onShuffleOrQueue)
+                        .testTag("slideshow_secondary_button")
+                ) {
+                    Row(
                         modifier = Modifier
-                            .defaultMinSize(minWidth = 44.dp, minHeight = 42.dp)
-                            .minimumInteractiveComponentSize()
-                            .testTag("slideshow_favorite_button")
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            MetalHornsIcon(
-                                filled = activeItem.isFavorite,
-                                contentDescription = stringResource(
-                                    if (activeItem.isFavorite) R.string.cd_favorite_remove
-                                    else R.string.cd_favorite_add
-                                ),
-                                tint = if (activeItem.isFavorite) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = if (activeItem.secondaryIsQueue) {
+                                Icons.AutoMirrored.Filled.QueueMusic
+                            } else {
+                                Icons.Filled.Shuffle
+                            },
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (activeItem.secondaryIsQueue) "Queue" else "Shuffle",
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
                     }
                 }
             }
 
             if (onShuffleAll != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onShuffleAll,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 420.dp)
-                        .padding(horizontal = 16.dp)
-                        .defaultMinSize(minWidth = 1.dp, minHeight = 40.dp)
+                        .widthIn(max = 310.dp)
+                        .padding(horizontal = 24.dp)
+                        .defaultMinSize(minHeight = 32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onShuffleAll)
                         .testTag("slideshow_shuffle_all_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Shuffle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = shuffleAllLabel ?: "Shuffle All",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Shuffle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = shuffleAllLabel ?: "Shuffle All",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -1076,14 +1020,6 @@ private fun ShowcaseEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (onClearFilter != null) {
-                MetalHornsIcon(
-                    filled = false,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                    modifier = Modifier.size(54.dp)
-                )
-            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,

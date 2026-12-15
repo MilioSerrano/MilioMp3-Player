@@ -1,8 +1,10 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +62,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -324,6 +328,7 @@ fun PlaylistsOverviewSection(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlaylistDetailSection(
     uiState: PlayerUiState,
@@ -419,65 +424,110 @@ fun PlaylistDetailSection(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
-                            onClick = { tracks.firstOrNull()?.let { onPlayTrack(it, tracks) } },
-                            enabled = tracks.isNotEmpty(),
-                            shape = RoundedCornerShape(9.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (tracks.isNotEmpty()) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            contentColor = if (tracks.isNotEmpty()) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            },
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minWidth = 1.dp, minHeight = 38.dp)
+                                .defaultMinSize(minHeight = 32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = tracks.isNotEmpty()) {
+                                    tracks.firstOrNull()?.let { onPlayTrack(it, tracks) }
+                                }
                                 .testTag("playlist_detail_play_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Play", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Play", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
                         }
 
-                        OutlinedButton(
-                            onClick = {
-                                val shuffled = tracks.shuffled()
-                                shuffled.firstOrNull()?.let { onPlayTrack(it, shuffled) }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = if (tracks.isNotEmpty()) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             },
-                            enabled = tracks.isNotEmpty(),
-                            shape = RoundedCornerShape(9.dp),
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minWidth = 1.dp, minHeight = 38.dp)
+                                .defaultMinSize(minHeight = 32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = tracks.isNotEmpty()) {
+                                    val shuffled = tracks.shuffled()
+                                    shuffled.firstOrNull()?.let { onPlayTrack(it, shuffled) }
+                                }
                                 .testTag("playlist_detail_shuffle_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Shuffle,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Shuffle", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Shuffle,
+                                    contentDescription = null,
+                                    tint = if (tracks.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    },
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Shuffle", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
                         }
 
-                        OutlinedButton(
-                            onClick = onAddTracksClick,
-                            shape = RoundedCornerShape(9.dp),
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 1.dp, minHeight = 38.dp)
+                                .defaultMinSize(minHeight = 32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onAddTracksClick)
                                 .testTag("playlist_detail_add_tracks_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text("Add", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Add", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
                         }
 
                         IconButton(
@@ -570,17 +620,26 @@ fun PlaylistDetailSection(
                         MaterialTheme.colorScheme.surfaceContainer
                     },
                     border = BorderStroke(
-                        width = 0.75.dp,
-                        color = if (isCurrent) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                        } else {
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
+                        width = if (isCurrent || isFav) 1.dp else 0.75.dp,
+                        color = when {
+                            isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                            isFav -> MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)
+                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
                         }
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(11.dp))
-                        .clickable { onPlayTrack(track, tracks) }
+                        .let { mod ->
+                            val haptic = LocalHapticFeedback.current
+                            mod.combinedClickable(
+                                onClick = { onPlayTrack(track, tracks) },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onToggleFavoriteTrack(track.id)
+                                }
+                            )
+                        }
                         .testTag("playlist_track_${track.streamToken}")
                 ) {
                     Row(
@@ -681,24 +740,6 @@ fun PlaylistDetailSection(
                                     )
                                 }
                             }
-                        }
-
-                        IconButton(
-                            onClick = { onToggleFavoriteTrack(track.id) },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            MetalHornsIcon(
-                                filled = isFav,
-                                contentDescription = stringResource(
-                                    if (isFav) R.string.cd_favorite_remove else R.string.cd_favorite_add
-                                ),
-                                tint = if (isFav) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(20.dp)
-                            )
                         }
 
                         Box {

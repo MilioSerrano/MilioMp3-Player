@@ -13,9 +13,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,7 +92,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -128,6 +132,7 @@ import com.example.ui.components.resolveArtistLogoPath
 import com.example.viewmodel.ArtistAlbumSection
 import com.example.viewmodel.PlayerUiState
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(
     uiState: PlayerUiState,
@@ -787,25 +792,6 @@ fun LibraryScreen(
                 }
             } else {
                 // Artists / Albums / Tracks compact utility strip
-                val contextCountLabel = when {
-                    uiState.filterTab == LibraryFilterTab.ARTISTS &&
-                        uiState.selectedArtistFilter == null &&
-                        uiState.selectedAlbumFilter == null -> {
-                        val count = uiState.filteredTracks.map { it.artist }.distinct().size
-                        "$count ${if (count == 1) "ARTIST" else "ARTISTS"}"
-                    }
-                    uiState.filterTab == LibraryFilterTab.ALBUMS &&
-                        uiState.selectedAlbumFilter == null &&
-                        uiState.selectedArtistFilter == null -> {
-                        val count = uiState.filteredTracks.map { it.album }.distinct().size
-                        "$count ${if (count == 1) "ALBUM" else "ALBUMS"}"
-                    }
-                    else -> {
-                        val count = uiState.filteredTracks.size
-                        "$count ${if (count == 1) "TRACK" else "TRACKS"}"
-                    }
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -905,14 +891,6 @@ fun LibraryScreen(
                                 )
                             }
                         }
-
-                        Text(
-                            text = contextCountLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1044,80 +1022,72 @@ fun LibraryScreen(
             } else if (showArtistBanner && selectedArtist != null) {
                 val artistLogo = resolveArtistLogoPath(selectedArtist, uiState.artistLogoPaths)
                 val isArtistFav = uiState.isFavoriteArtist(selectedArtist)
+                val haptic = LocalHapticFeedback.current
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(
-                        width = 0.85.dp,
-                        color = if (artistLogo != null || isArtistFav) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                        width = if (isArtistFav) 1.25.dp else 0.85.dp,
+                        color = if (isArtistFav) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                        } else if (artistLogo != null) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                         } else {
                             MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
                         }
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .combinedClickable(
+                            onClick = {},
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onToggleFavoriteArtist(selectedArtist)
+                            }
+                        )
+                        .testTag("artist_banner_card")
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 44.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (artistLogo != null) {
-                                ArtistWordmarkOrTitle(
-                                    artistName = selectedArtist,
-                                    logoPath = artistLogo,
-                                    logoHeight = 72.dp,
-                                    maxLogoWidth = 440.dp,
-                                    alignment = Alignment.Center,
-                                    textAlign = TextAlign.Center,
-                                    textStyle = MaterialTheme.typography.headlineMedium,
-                                    textColor = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("artist_banner_logo")
-                                )
-                            } else {
-                                Text(
-                                    text = selectedArtist,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("artist_banner_title")
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = { onToggleFavoriteArtist(selectedArtist) },
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .minimumInteractiveComponentSize()
-                                .testTag("artist_banner_favorite_button")
-                        ) {
-                            MetalHornsIcon(
-                                filled = isArtistFav,
-                                contentDescription = stringResource(
-                                    if (isArtistFav) R.string.cd_favorite_remove
-                                    else R.string.cd_favorite_add
-                                ),
-                                tint = if (isArtistFav) {
+                        if (artistLogo != null) {
+                            ArtistWordmarkOrTitle(
+                                artistName = selectedArtist,
+                                logoPath = artistLogo,
+                                logoHeight = 72.dp,
+                                maxLogoWidth = 440.dp,
+                                alignment = Alignment.Center,
+                                textAlign = TextAlign.Center,
+                                textStyle = MaterialTheme.typography.headlineMedium,
+                                textColor = if (isArtistFav) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    MaterialTheme.colorScheme.onSurface
                                 },
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("artist_banner_logo")
+                            )
+                        } else {
+                            Text(
+                                text = selectedArtist,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = if (isArtistFav) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("artist_banner_title")
                             )
                         }
                     }
@@ -1188,7 +1158,7 @@ fun LibraryScreen(
                         }
                     val emptyFavTitle = if (uiState.showFavoritesOnly) "No favourite artists yet" else "No matching artists found"
                     val emptyFavSubtitle = if (uiState.showFavoritesOnly) {
-                        "Tap the horns on any artist to save them to your favourites."
+                        "Hold your finger on any artist to add or remove it from favourites."
                     } else {
                         null
                     }
@@ -1234,20 +1204,12 @@ fun LibraryScreen(
                         LibraryDisplayMode.TILES, LibraryDisplayMode.SLIDESHOW -> {
                             val currentTrackId = uiState.currentTrack?.id
                             val showcaseItems = artistGroups.map { (name, groupTracks) ->
-                                val totalMs = groupTracks.sumOf { it.durationMs }
                                 val hasCurrent = currentTrackId != null &&
                                     groupTracks.any { it.id == currentTrackId }
-                                val subtitle = buildString {
-                                    append("${groupTracks.size} ${if (groupTracks.size == 1) "track" else "tracks"}")
-                                    if (totalMs > 0L) {
-                                        append(" · ")
-                                        append(formatDurationMs(totalMs))
-                                    }
-                                }
                                 CoverShowcaseItem(
                                     key = "artist_$name",
                                     title = name,
-                                    subtitle = subtitle,
+                                    subtitle = "",
                                     badgeText = null,
                                     albumArtPath = groupTracks.firstNotNullOfOrNull { it.albumArtPath },
                                     isCurrent = hasCurrent,
@@ -1310,7 +1272,7 @@ fun LibraryScreen(
                     }
                     val emptyFavTitle = if (uiState.showFavoritesOnly) "No favourite albums yet" else "No matching albums found"
                     val emptyFavSubtitle = if (uiState.showFavoritesOnly) {
-                        "Tap the horns on any album to save it to your favourites."
+                        "Hold your finger on any album to add or remove it from favourites."
                     } else {
                         null
                     }
@@ -1361,15 +1323,19 @@ fun LibraryScreen(
                                 val subtitle = buildString {
                                     if (primaryArtist.isNotBlank()) {
                                         append(primaryArtist)
-                                        append(" · ")
+                                        append(" - ")
                                     }
                                     append("${groupTracks.size} ${if (groupTracks.size == 1) "track" else "tracks"}")
+                                    if (albumYear > 0) {
+                                        append(" - ")
+                                        append(albumYear)
+                                    }
                                 }
                                 CoverShowcaseItem(
                                     key = "album_$name",
                                     title = name,
                                     subtitle = subtitle,
-                                    badgeText = if (albumYear > 0) albumYear.toString() else null,
+                                    badgeText = null,
                                     albumArtPath = groupTracks.firstNotNullOfOrNull { it.albumArtPath },
                                     isCurrent = hasCurrent,
                                     isPlaying = hasCurrent && uiState.transportState == TransportState.PLAYING,
@@ -1426,7 +1392,7 @@ fun LibraryScreen(
                         "No matching tracks found"
                     }
                     val emptyFavSubtitle = if (uiState.showFavoritesOnly) {
-                        "Tap the horns on any track or album to save it to your favourites."
+                        "Hold your finger on any track or album to add or remove it from favourites."
                     } else {
                         null
                     }
@@ -1457,22 +1423,32 @@ fun LibraryScreen(
                                         val totalMs = tracks.sumOf { it.durationMs }
                                         val albumArt = tracks.firstNotNullOfOrNull { it.albumArtPath }
                                         val artistLogo = resolveArtistLogoPath(albumArtist, uiState.artistLogoPaths)
+                                        val haptic = LocalHapticFeedback.current
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainer,
                                             border = BorderStroke(
-                                                0.75.dp,
-                                                if (isAlbumFav) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                                width = if (isAlbumFav) 1.25.dp else 0.75.dp,
+                                                color = if (isAlbumFav) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
                                                 else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
                                             ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(bottom = 2.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .combinedClickable(
+                                                    onClick = {},
+                                                    onLongClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        onToggleFavoriteAlbum(albumName)
+                                                    }
+                                                )
+                                                .testTag("selected_album_header_card")
                                         ) {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                                                    .padding(horizontal = 12.dp, vertical = 12.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
@@ -1488,7 +1464,11 @@ fun LibraryScreen(
                                                     Text(
                                                         text = albumName,
                                                         style = MaterialTheme.typography.titleMedium,
-                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        color = if (isAlbumFav) {
+                                                            MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        },
                                                         maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
@@ -1521,26 +1501,6 @@ fun LibraryScreen(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
-                                                IconButton(
-                                                    onClick = { onToggleFavoriteAlbum(albumName) },
-                                                    modifier = Modifier
-                                                        .minimumInteractiveComponentSize()
-                                                        .testTag("selected_album_favorite_button")
-                                                ) {
-                                                    MetalHornsIcon(
-                                                        filled = isAlbumFav,
-                                                        contentDescription = stringResource(
-                                                            if (isAlbumFav) R.string.cd_favorite_remove
-                                                            else R.string.cd_favorite_add
-                                                        ),
-                                                        tint = if (isAlbumFav) {
-                                                            MaterialTheme.colorScheme.primary
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                                        },
-                                                        modifier = Modifier.size(24.dp)
-                                                    )
-                                                }
                                             }
                                         }
                                     }
@@ -1550,56 +1510,75 @@ fun LibraryScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(bottom = 2.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                .padding(bottom = 1.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Button(
-                                                onClick = { onPlayTrack(tracks.first(), tracks) },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                                ),
-                                                shape = RoundedCornerShape(10.dp),
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .defaultMinSize(minWidth = 1.dp, minHeight = 36.dp)
+                                                    .defaultMinSize(minHeight = 32.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onPlayTrack(tracks.first(), tracks) }
                                                     .testTag("play_all_tracks_button")
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.PlayArrow,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(5.dp))
-                                                Text(
-                                                    text = "Play All",
-                                                    style = MaterialTheme.typography.labelMedium
-                                                )
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.PlayArrow,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "Play All",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        maxLines = 1
+                                                    )
+                                                }
                                             }
-                                            OutlinedButton(
-                                                onClick = {
-                                                    val shuffled = tracks.shuffled()
-                                                    onPlayTrack(shuffled.first(), shuffled)
-                                                },
-                                                shape = RoundedCornerShape(10.dp),
-                                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .defaultMinSize(minWidth = 1.dp, minHeight = 36.dp)
+                                                    .defaultMinSize(minHeight = 32.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable {
+                                                        val shuffled = tracks.shuffled()
+                                                        onPlayTrack(shuffled.first(), shuffled)
+                                                    }
                                                     .testTag("shuffle_all_tracks_button")
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Shuffle,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(5.dp))
-                                                Text(
-                                                    text = "Shuffle",
-                                                    style = MaterialTheme.typography.labelMedium
-                                                )
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Shuffle,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "Shuffle",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        maxLines = 1
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1677,21 +1656,26 @@ fun LibraryScreen(
                             val currentTrackId = uiState.currentTrack?.id
                             val showcaseItems = if (showArtistAlbumGroups) {
                                 albumSections.map { section ->
-                                    val totalMs = section.tracks.sumOf { it.durationMs }
+                                    val primaryArtist = section.tracks.firstOrNull()?.artist
+                                        ?: uiState.selectedArtistFilter.orEmpty()
                                     val hasCurrent = currentTrackId != null &&
                                         section.tracks.any { it.id == currentTrackId }
                                     val subtitle = buildString {
+                                        if (primaryArtist.isNotBlank()) {
+                                            append(primaryArtist)
+                                            append(" - ")
+                                        }
                                         append("${section.tracks.size} ${if (section.tracks.size == 1) "track" else "tracks"}")
-                                        if (totalMs > 0L) {
-                                            append(" · ")
-                                            append(formatDurationMs(totalMs))
+                                        if (section.year > 0) {
+                                            append(" - ")
+                                            append(section.year)
                                         }
                                     }
                                     CoverShowcaseItem(
                                         key = "artist_album_${section.albumName}",
                                         title = section.albumName,
                                         subtitle = subtitle,
-                                        badgeText = if (section.year > 0) section.year.toString() else null,
+                                        badgeText = null,
                                         albumArtPath = section.tracks.firstNotNullOfOrNull { it.albumArtPath },
                                         isCurrent = hasCurrent,
                                         isPlaying = hasCurrent && uiState.transportState == TransportState.PLAYING,
@@ -2070,14 +2054,6 @@ private fun LibraryEmptyFilterCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (onClearFilter != null) {
-                MetalHornsIcon(
-                    filled = false,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                    modifier = Modifier.size(54.dp)
-                )
-            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
@@ -2106,6 +2082,7 @@ private fun LibraryEmptyFilterCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackListCard(
     track: LocalTrack,
@@ -2119,6 +2096,7 @@ private fun TrackListCard(
     onAddToPlaylist: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
 
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -2128,17 +2106,23 @@ private fun TrackListCard(
             MaterialTheme.colorScheme.surfaceContainer
         },
         border = BorderStroke(
-            width = 0.75.dp,
-            color = if (isCurrent) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
+            width = if (isCurrent || isFavorite) 1.dp else 0.75.dp,
+            color = when {
+                isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                isFavorite -> MaterialTheme.colorScheme.primary.copy(alpha = 0.52f)
+                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
             }
         ),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onPlay)
+            .combinedClickable(
+                onClick = onPlay,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggleFavorite()
+                }
+            )
             .testTag("track_card_${track.streamToken}")
     ) {
         Row(
@@ -2176,7 +2160,7 @@ private fun TrackListCard(
                 Text(
                     text = track.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (isCurrent) {
+                    color = if (isCurrent || isFavorite) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurface
@@ -2202,27 +2186,6 @@ private fun TrackListCard(
                 }
             }
 
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("track_favorite_${track.streamToken}")
-            ) {
-                MetalHornsIcon(
-                    filled = isFavorite,
-                    contentDescription = stringResource(
-                        if (isFavorite) R.string.cd_favorite_remove
-                        else R.string.cd_favorite_add
-                    ),
-                    tint = if (isFavorite) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-
             Box {
                 IconButton(
                     onClick = { menuExpanded = true },
@@ -2246,20 +2209,6 @@ private fun TrackListCard(
                         onClick = {
                             menuExpanded = false
                             onPlay()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(if (isFavorite) "Remove from Favourites" else "Add to Favourites") },
-                        leadingIcon = {
-                            MetalHornsIcon(
-                                filled = isFavorite,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onToggleFavorite()
                         }
                     )
                     DropdownMenuItem(
@@ -2294,6 +2243,7 @@ private fun TrackListCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GroupedCollectionList(
     groups: List<Pair<String, List<LocalTrack>>>,
@@ -2328,32 +2278,44 @@ private fun GroupedCollectionList(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        contentPadding = PaddingValues(top = 2.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isArtist) 3.dp else 5.dp)
     ) {
         if (groups.isNotEmpty()) {
             item(key = "group_shuffle_all_row") {
-                OutlinedButton(
-                    onClick = onShuffleAll,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 2.dp)
-                        .defaultMinSize(minWidth = 1.dp, minHeight = 36.dp)
+                        .padding(bottom = 1.dp)
+                        .defaultMinSize(minHeight = 32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onShuffleAll)
                         .testTag(if (isArtist) "shuffle_all_artists_button" else "shuffle_all_albums_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Shuffle,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isArtist) "Shuffle All Artists" else "Shuffle All Albums",
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Shuffle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (isArtist) "Shuffle All Artists" else "Shuffle All Albums",
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -2365,42 +2327,55 @@ private fun GroupedCollectionList(
             val isFavorite = isFavoriteGroup(name)
             val resolvedLogoPath = if (isArtist) resolveArtistLogoPath(name, artistLogoPaths) else null
             val hasRowLogo = isArtist && (resolvedLogoPath != null || isMaidenArtistRow)
+            val haptic = LocalHapticFeedback.current
+            val cardCorner = if (isArtist) 10.dp else 12.dp
+            val thumbSize = if (isArtist) 40.dp else 48.dp
 
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(cardCorner),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(
-                    width = if (isMaidenArtistRow) 1.dp else 0.75.dp,
-                    color = if (isMaidenArtistRow) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                    } else if (hasRowLogo || isFavorite) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                    } else {
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
+                    width = if (isMaidenArtistRow || isFavorite) 1.dp else 0.75.dp,
+                    color = when {
+                        isFavorite -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                        isMaidenArtistRow -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                        hasRowLogo -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
                     }
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onSelectGroup(name) }
+                    .clip(RoundedCornerShape(cardCorner))
+                    .combinedClickable(
+                        onClick = { onSelectGroup(name) },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onToggleFavoriteGroup(name)
+                        }
+                    )
                     .testTag(if (isMaidenArtistRow) "iron_maiden_artist_row" else "group_row_${name.hashCode()}")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                        .padding(
+                            start = if (isArtist) 8.dp else 10.dp,
+                            end = if (isArtist) 2.dp else 4.dp,
+                            top = if (isArtist) 2.dp else 7.dp,
+                            bottom = if (isArtist) 2.dp else 7.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (coverArt != null) {
                         AlbumArtworkImage(
                             albumArtPath = coverArt,
-                            size = 48.dp,
+                            size = thumbSize,
                             cornerRadius = 4.dp
                         )
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(thumbSize)
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                             contentAlignment = Alignment.Center
@@ -2408,85 +2383,67 @@ private fun GroupedCollectionList(
                             Icon(
                                 imageVector = if (isArtist) Icons.Filled.Person else Icons.Filled.Album,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(if (isArtist) 20.dp else 22.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(if (isArtist) 10.dp else 12.dp))
 
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.Center
+                    ) {
                         if (hasRowLogo) {
                             ArtistWordmarkOrTitle(
                                 artistName = name,
                                 logoPath = resolvedLogoPath,
-                                logoHeight = 22.dp,
-                                maxLogoWidth = 155.dp,
+                                logoHeight = 24.dp,
+                                maxLogoWidth = 160.dp,
                                 textStyle = MaterialTheme.typography.titleMedium,
-                                textColor = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(vertical = 1.dp)
+                                textColor = if (isFavorite) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
                             )
                         } else {
                             Text(
                                 text = name,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = if (isFavorite) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.height(3.dp))
-                        val albumYear = if (!isArtist) {
-                            groupTracks.map { it.year }.filter { it > 0 }.minOrNull() ?: 0
-                        } else {
-                            0
+                        if (!isArtist) {
+                            Spacer(modifier = Modifier.height(3.dp))
+                            val primaryArtist = groupTracks.firstOrNull()?.artist.orEmpty()
+                            val albumYear = groupTracks.map { it.year }.filter { it > 0 }.minOrNull() ?: 0
+                            val subtitleText = buildString {
+                                if (primaryArtist.isNotBlank()) {
+                                    append(primaryArtist)
+                                    append(" - ")
+                                }
+                                append("${groupTracks.size} ${if (groupTracks.size == 1) "track" else "tracks"}")
+                                if (albumYear > 0) {
+                                    append(" - ")
+                                    append(albumYear)
+                                }
+                            }
+                            Text(
+                                text = subtitleText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        val subtitleText = buildString {
-                            if (albumYear > 0) {
-                                append(albumYear)
-                                append(" · ")
-                            }
-                            append("${groupTracks.size} ${if (groupTracks.size == 1) "track" else "tracks"}")
-                            if (totalMs > 0L) {
-                                append(" · ")
-                                append(formatDurationMs(totalMs))
-                            }
-                            if (isMaidenArtistRow) {
-                                append(" · UP THE IRONS")
-                            }
-                        }
-                        Text(
-                            text = subtitleText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isMaidenArtistRow) {
-                                MaterialTheme.colorScheme.tertiary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { onToggleFavoriteGroup(name) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("favorite_group_${name.hashCode()}")
-                    ) {
-                        MetalHornsIcon(
-                            filled = isFavorite,
-                            contentDescription = stringResource(
-                                if (isFavorite) R.string.cd_favorite_remove
-                                else R.string.cd_favorite_add
-                            ),
-                            tint = if (isFavorite) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(22.dp)
-                        )
                     }
 
                     IconButton(
@@ -2522,6 +2479,7 @@ private fun GroupedCollectionList(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ExpandableArtistAlbumCard(
     section: ArtistAlbumSection,
@@ -2543,6 +2501,7 @@ private fun ExpandableArtistAlbumCard(
     val coverArt = section.tracks.firstNotNullOfOrNull { it.albumArtPath }
     val totalMs = section.tracks.sumOf { it.durationMs }
     val hasCurrentTrack = currentTrackId != null && section.tracks.any { it.id == currentTrackId }
+    val haptic = LocalHapticFeedback.current
     val chevronRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -2557,13 +2516,12 @@ private fun ExpandableArtistAlbumCard(
             MaterialTheme.colorScheme.surfaceContainer
         },
         border = BorderStroke(
-            width = 0.75.dp,
-            color = if (hasCurrentTrack) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-            } else if (isExpanded || isFavoriteAlbum) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-            } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
+            width = if (hasCurrentTrack || isFavoriteAlbum) 1.dp else 0.75.dp,
+            color = when {
+                isFavoriteAlbum -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                hasCurrentTrack -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                isExpanded -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
             }
         ),
         modifier = Modifier
@@ -2574,7 +2532,13 @@ private fun ExpandableArtistAlbumCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onToggleExpand)
+                    .combinedClickable(
+                        onClick = onToggleExpand,
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onToggleFavoriteAlbum()
+                        }
+                    )
                     .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2633,27 +2597,6 @@ private fun ExpandableArtistAlbumCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                IconButton(
-                    onClick = onToggleFavoriteAlbum,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("favorite_artist_album_${section.albumName.hashCode()}")
-                ) {
-                    MetalHornsIcon(
-                        filled = isFavoriteAlbum,
-                        contentDescription = stringResource(
-                            if (isFavoriteAlbum) R.string.cd_favorite_remove
-                            else R.string.cd_favorite_add
-                        ),
-                        tint = if (isFavoriteAlbum) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(22.dp)
                     )
                 }
 
@@ -2743,6 +2686,7 @@ private fun ExpandableArtistAlbumCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ArtistAlbumTrackRow(
     track: LocalTrack,
@@ -2757,11 +2701,18 @@ private fun ArtistAlbumTrackRow(
     onAddToPlaylist: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onPlay)
+            .combinedClickable(
+                onClick = onPlay,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggleFavorite()
+                }
+            )
             .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
             .testTag("artist_album_track_${track.streamToken}"),
         verticalAlignment = Alignment.CenterVertically
@@ -2780,7 +2731,11 @@ private fun ArtistAlbumTrackRow(
                 Text(
                     text = displayTrackNumber.toString().padStart(2, '0'),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isFavorite) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                 )
             }
         }
@@ -2791,7 +2746,7 @@ private fun ArtistAlbumTrackRow(
             Text(
                 text = track.title,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isCurrent) {
+                color = if (isCurrent || isFavorite) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurface
@@ -2806,27 +2761,6 @@ private fun ArtistAlbumTrackRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
-
-        IconButton(
-            onClick = onToggleFavorite,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("artist_album_track_favorite_${track.streamToken}")
-        ) {
-            MetalHornsIcon(
-                filled = isFavorite,
-                contentDescription = stringResource(
-                    if (isFavorite) R.string.cd_favorite_remove
-                    else R.string.cd_favorite_add
-                ),
-                tint = if (isFavorite) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(22.dp)
-            )
         }
 
         Box {
@@ -2853,20 +2787,6 @@ private fun ArtistAlbumTrackRow(
                     onClick = {
                         menuExpanded = false
                         onPlay()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(if (isFavorite) "Remove from Favourites" else "Add to Favourites") },
-                    leadingIcon = {
-                        MetalHornsIcon(
-                            filled = isFavorite,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    },
-                    onClick = {
-                        menuExpanded = false
-                        onToggleFavorite()
                     }
                 )
                 DropdownMenuItem(

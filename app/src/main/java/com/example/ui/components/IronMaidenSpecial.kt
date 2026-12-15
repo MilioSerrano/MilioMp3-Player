@@ -16,8 +16,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +64,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -311,6 +315,7 @@ fun IronMaidenStageBackdropOverlay(
  * Dedicated Iron Maiden tribute hub banner shown inside the Iron Maiden artist view,
  * featuring the official logo, Chronological Era Play, and Encore Setlist.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun IronMaidenArtistHubBanner(
     trackCount: Int,
@@ -324,6 +329,7 @@ fun IronMaidenArtistHubBanner(
 ) {
     var shoutPulseCount by remember { mutableIntStateOf(0) }
     var activeShout by remember { mutableStateOf<String?>(null) }
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(shoutPulseCount) {
         if (shoutPulseCount > 0) {
@@ -336,9 +342,22 @@ fun IronMaidenArtistHubBanner(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+        border = BorderStroke(
+            width = if (isFavorite) 1.5.dp else 1.dp,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isFavorite) 0.9f else 0.65f)
+        ),
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                onClick = { shoutPulseCount++ },
+                onLongClick = onToggleFavorite?.let { toggleFav ->
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        toggleFav()
+                    }
+                }
+            )
             .testTag("iron_maiden_artist_hub_banner")
     ) {
         Box(
@@ -366,7 +385,6 @@ fun IronMaidenArtistHubBanner(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { shoutPulseCount++ }
                             .padding(vertical = 4.dp)
                             .testTag("iron_maiden_hub_logo_button"),
                         contentAlignment = Alignment.CenterStart
@@ -385,29 +403,6 @@ fun IronMaidenArtistHubBanner(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        onToggleFavorite?.let { toggleFav ->
-                            IconButton(
-                                onClick = toggleFav,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("iron_maiden_artist_favorite_button")
-                            ) {
-                                MetalHornsIcon(
-                                    filled = isFavorite,
-                                    contentDescription = stringResource(
-                                        if (isFavorite) R.string.cd_favorite_remove
-                                        else R.string.cd_favorite_add
-                                    ),
-                                    tint = if (isFavorite) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-
                         Surface(
                             onClick = { shoutPulseCount++ },
                             shape = RoundedCornerShape(8.dp),
