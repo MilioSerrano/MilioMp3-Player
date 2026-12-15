@@ -1,11 +1,15 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +32,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,7 +51,6 @@ import androidx.compose.material.icons.sharp.Shuffle
 import androidx.compose.material.icons.sharp.ViewCarousel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -53,17 +58,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -83,6 +98,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 data class CoverShowcaseItem(
     val key: String,
@@ -621,11 +637,16 @@ fun CoverSlideshowView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            val pagerFlingBehavior = PagerDefaults.flingBehavior(
+                state = pagerState,
+                pagerSnapDistance = PagerSnapDistance.atMost(12)
+            )
             HorizontalPager(
                 state = pagerState,
                 contentPadding = PaddingValues(horizontal = horizontalPadding),
                 pageSpacing = 10.dp,
                 beyondViewportPageCount = 2,
+                flingBehavior = pagerFlingBehavior,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("slideshow_pager")
@@ -737,12 +758,32 @@ fun CoverSlideshowView(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Left / Right slide navigation controls + counter
+            // Left / Right slide navigation controls + fast finger-drag scrubber timeline
+            var isScrubbing by remember { mutableStateOf(false) }
+            var scrubFraction by remember { mutableFloatStateOf(0f) }
+            val currentItemCount by rememberUpdatedState(items.size)
+
+            val livePagerFraction = if (items.size <= 1) {
+                1f
+            } else {
+                ((pagerState.currentPage + pagerState.currentPageOffsetFraction) / (items.size - 1).toFloat())
+                    .coerceIn(0f, 1f)
+            }
+            val displayedFraction = if (isScrubbing) scrubFraction else livePagerFraction
+            val displayedIndex = if (isScrubbing && items.size > 1) {
+                (scrubFraction * (items.size - 1)).roundToInt().coerceIn(0, items.lastIndex)
+            } else {
+                activeIndex
+            }
+            val primaryColor = MaterialTheme.colorScheme.primary
+            val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+            val trackBgColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp)
-                    .padding(horizontal = 8.dp),
+                    .widthIn(max = 460.dp)
+                    .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -750,7 +791,10 @@ fun CoverSlideshowView(
                     onClick = {
                         if (activeIndex > 0) {
                             coroutineScope.launch {
-                                pagerState.animateScrollToPage(activeIndex - 1)
+                                pagerState.animateScrollToPage(
+                                    page = activeIndex - 1,
+                                    animationSpec = tween(durationMillis = 150)
+                                )
                             }
                         }
                     },
@@ -774,36 +818,155 @@ fun CoverSlideshowView(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = "${(activeIndex + 1).toString().padStart(2, '0')} / ${items.size.toString().padStart(2, '0')}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    val slideProgress = if (items.size <= 1) {
-                        1f
-                    } else {
-                        (activeIndex.toFloat() / (items.size - 1).toFloat()).coerceIn(0f, 1f)
+                    val quickInitial = items.getOrNull(displayedIndex)?.title
+                        ?.firstOrNull { it.isLetterOrDigit() }
+                        ?.uppercaseChar()
+                    val counterText = buildString {
+                        append((displayedIndex + 1).toString().padStart(2, '0'))
+                        append(" / ")
+                        append(items.size.toString().padStart(2, '0'))
+                        if (isScrubbing && quickInitial != null) {
+                            append("  ·  ")
+                            append(quickInitial)
+                        }
                     }
-                    LinearProgressIndicator(
-                        progress = { slideProgress },
-                        modifier = Modifier
-                            .fillMaxWidth(0.65f)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(1.dp)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
+                    Text(
+                        text = counterText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isScrubbing) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    // Interactive fast-scrub timeline (tap or drag finger side-to-side)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                            .pointerInput(Unit) {
+                                fun scrubToX(xPos: Float) {
+                                    val count = currentItemCount
+                                    if (count <= 1 || size.width <= 0) return
+                                    val edgePadPx = 6.dp.toPx()
+                                    val usableWidth = (size.width - edgePadPx * 2f).coerceAtLeast(1f)
+                                    val fraction = ((xPos - edgePadPx) / usableWidth).coerceIn(0f, 1f)
+                                    scrubFraction = fraction
+                                    val targetPage = (fraction * (count - 1)).roundToInt().coerceIn(0, count - 1)
+                                    if (targetPage != pagerState.currentPage) {
+                                        coroutineScope.launch {
+                                            pagerState.scrollToPage(targetPage)
+                                        }
+                                    }
+                                }
+
+                                detectTapGestures { offset ->
+                                    scrubToX(offset.x)
+                                }
+                            }
+                            .pointerInput(Unit) {
+                                fun scrubToX(xPos: Float) {
+                                    val count = currentItemCount
+                                    if (count <= 1 || size.width <= 0) return
+                                    val edgePadPx = 6.dp.toPx()
+                                    val usableWidth = (size.width - edgePadPx * 2f).coerceAtLeast(1f)
+                                    val fraction = ((xPos - edgePadPx) / usableWidth).coerceIn(0f, 1f)
+                                    scrubFraction = fraction
+                                    val targetPage = (fraction * (count - 1)).roundToInt().coerceIn(0, count - 1)
+                                    if (targetPage != pagerState.currentPage) {
+                                        coroutineScope.launch {
+                                            pagerState.scrollToPage(targetPage)
+                                        }
+                                    }
+                                }
+
+                                detectHorizontalDragGestures(
+                                    onDragStart = { offset ->
+                                        isScrubbing = true
+                                        scrubToX(offset.x)
+                                    },
+                                    onHorizontalDrag = { change, _ ->
+                                        change.consume()
+                                        scrubToX(change.position.x)
+                                    },
+                                    onDragEnd = {
+                                        isScrubbing = false
+                                    },
+                                    onDragCancel = {
+                                        isScrubbing = false
+                                    }
+                                )
+                            }
+                            .testTag("slideshow_timeline_scrubber"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val edgePad = 6.dp.toPx()
+                            val trackWidth = (size.width - edgePad * 2f).coerceAtLeast(1f)
+                            val centerY = size.height / 2f
+                            val trackHeight = if (isScrubbing) 5.dp.toPx() else 3.5.dp.toPx()
+                            val trackRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+
+                            // Background track
+                            drawRoundRect(
+                                color = trackBgColor,
+                                topLeft = Offset(edgePad, centerY - trackHeight / 2f),
+                                size = Size(trackWidth, trackHeight),
+                                cornerRadius = trackRadius
+                            )
+
+                            // Active filled track
+                            val activeWidth = (trackWidth * displayedFraction).coerceIn(0f, trackWidth)
+                            drawRoundRect(
+                                color = primaryColor,
+                                topLeft = Offset(edgePad, centerY - trackHeight / 2f),
+                                size = Size(activeWidth, trackHeight),
+                                cornerRadius = trackRadius
+                            )
+
+                            // Squared centered scrub handle
+                            val thumbX = edgePad + activeWidth
+                            val thumbW = if (isScrubbing) 10.dp.toPx() else 6.dp.toPx()
+                            val thumbH = if (isScrubbing) 18.dp.toPx() else 13.dp.toPx()
+
+                            if (isScrubbing) {
+                                drawRoundRect(
+                                    color = primaryColor.copy(alpha = 0.28f),
+                                    topLeft = Offset(
+                                        thumbX - thumbW / 2f - 4.dp.toPx(),
+                                        centerY - thumbH / 2f - 4.dp.toPx()
+                                    ),
+                                    size = Size(thumbW + 8.dp.toPx(), thumbH + 8.dp.toPx()),
+                                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                                )
+                            }
+
+                            drawRoundRect(
+                                color = primaryColor,
+                                topLeft = Offset(thumbX - thumbW / 2f, centerY - thumbH / 2f),
+                                size = Size(thumbW, thumbH),
+                                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                            )
+
+                            // Subtle center notch inside the squared handle
+                            drawRoundRect(
+                                color = onPrimaryColor.copy(alpha = 0.85f),
+                                topLeft = Offset(thumbX - 1.dp.toPx(), centerY - thumbH * 0.26f),
+                                size = Size(2.dp.toPx(), thumbH * 0.52f),
+                                cornerRadius = CornerRadius(0.5.dp.toPx(), 0.5.dp.toPx())
+                            )
+                        }
+                    }
                 }
 
                 IconButton(
                     onClick = {
                         if (activeIndex < items.lastIndex) {
                             coroutineScope.launch {
-                                pagerState.animateScrollToPage(activeIndex + 1)
+                                pagerState.animateScrollToPage(
+                                    page = activeIndex + 1,
+                                    animationSpec = tween(durationMillis = 150)
+                                )
                             }
                         }
                     },
