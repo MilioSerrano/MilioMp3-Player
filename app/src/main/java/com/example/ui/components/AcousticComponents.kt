@@ -101,7 +101,7 @@ fun collectDistinctAlbumCoverPaths(tracks: List<LocalTrack>): List<String> {
     return byAlbum.values.distinct()
 }
 
-private val CoverScrollEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val CoverBlendEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
 @Composable
 fun CyclingArtworkLayers(
@@ -148,12 +148,12 @@ fun CyclingArtworkLayers(
     var slotALoaded by remember(distinctPaths) { mutableStateOf(true) }
     var slotBLoaded by remember(distinctPaths) { mutableStateOf(false) }
     var frontIsB by remember(distinctPaths) { mutableStateOf(false) }
-    val scrollProgress = remember(distinctPaths) { Animatable(1f) }
+    val blendProgress = remember(distinctPaths) { Animatable(1f) }
 
     LaunchedEffect(distinctPaths, seedKey) {
         val rng = Random((seedKey.hashCode().toLong() * 131L) xor System.nanoTime())
-        // Stagger initial scroll so neighboring tiles glide at organic, unsynchronized rhythms
-        delay(rng.nextLong(1000L, 3400L))
+        // Stagger initial crossover so neighboring tiles blend at organic, unsynchronized rhythms
+        delay(rng.nextLong(600L, 1900L))
 
         val bag = mutableListOf<String>()
         while (true) {
@@ -181,11 +181,11 @@ fun CyclingArtworkLayers(
                         snapshotFlow { slotBLoaded }.first { it }
                     } == true
                     if (ready) {
-                        scrollProgress.snapTo(0f)
+                        blendProgress.snapTo(0f)
                         frontIsB = true
-                        scrollProgress.animateTo(
+                        blendProgress.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 740, easing = CoverScrollEasing)
+                            animationSpec = tween(durationMillis = 420, easing = CoverBlendEasing)
                         )
                     }
                 } else {
@@ -200,21 +200,21 @@ fun CyclingArtworkLayers(
                         snapshotFlow { slotALoaded }.first { it }
                     } == true
                     if (ready) {
-                        scrollProgress.snapTo(0f)
+                        blendProgress.snapTo(0f)
                         frontIsB = false
-                        scrollProgress.animateTo(
+                        blendProgress.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 740, easing = CoverScrollEasing)
+                            animationSpec = tween(durationMillis = 420, easing = CoverBlendEasing)
                         )
                     }
                 }
             }
-            delay(rng.nextLong(2600L, 4800L))
+            delay(rng.nextLong(1800L, 3200L))
         }
     }
 
     Box(modifier = modifier.clipToBounds()) {
-        val p = scrollProgress.value
+        val p = blendProgress.value
 
         // Slot A
         AsyncImage(
@@ -232,25 +232,21 @@ fun CyclingArtworkLayers(
                 .zIndex(if (!frontIsB) 1f else 0f)
                 .graphicsLayer {
                     if (!frontIsB) {
-                        // Incoming / Active on top
-                        translationX = size.width * (1f - p)
-                        val scale = 1.05f - 0.05f * p
+                        // Incoming / Active cover blending smoothly in
+                        alpha = p
+                        val scale = 1.03f - 0.03f * p
                         scaleX = scale
                         scaleY = scale
-                        alpha = 1f
                     } else if (p < 1f) {
-                        // Outgoing receding with smooth parallax depth
-                        translationX = -size.width * 0.36f * p
-                        val scale = 1f - 0.06f * p
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = 1f - 0.32f * p
-                    } else {
-                        // Resting hidden behind Slot B while preloading next cover
-                        translationX = 0f
+                        // Outgoing cover held underneath during crossover blend
+                        alpha = 1f - p * 0.25f
                         scaleX = 1f
                         scaleY = 1f
+                    } else {
+                        // Hidden behind Slot B while preloading next cover
                         alpha = 0f
+                        scaleX = 1f
+                        scaleY = 1f
                     }
                 }
         )
@@ -272,54 +268,24 @@ fun CyclingArtworkLayers(
                     .zIndex(if (frontIsB) 1f else 0f)
                     .graphicsLayer {
                         if (frontIsB) {
-                            // Incoming / Active on top
-                            translationX = size.width * (1f - p)
-                            val scale = 1.05f - 0.05f * p
+                            // Incoming / Active cover blending smoothly in
+                            alpha = p
+                            val scale = 1.03f - 0.03f * p
                             scaleX = scale
                             scaleY = scale
-                            alpha = 1f
                         } else if (p < 1f) {
-                            // Outgoing receding with smooth parallax depth
-                            translationX = -size.width * 0.36f * p
-                            val scale = 1f - 0.06f * p
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = 1f - 0.32f * p
-                        } else {
-                            // Resting hidden behind Slot A while preloading next cover
-                            translationX = 0f
+                            // Outgoing cover held underneath during crossover blend
+                            alpha = 1f - p * 0.25f
                             scaleX = 1f
                             scaleY = 1f
+                        } else {
+                            // Hidden behind Slot A while preloading next cover
                             alpha = 0f
+                            scaleX = 1f
+                            scaleY = 1f
                         }
                     }
             )
-        }
-
-        // Subtle moving leading-edge shadow during active cover scroll
-        if (p > 0.01f && p < 0.99f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .zIndex(2f)
-                    .graphicsLayer {
-                        translationX = size.width * (1f - p) - 14.dp.toPx()
-                    }
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(14.dp)
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.42f * (1f - p * 0.4f))
-                                )
-                            )
-                        )
-                )
-            }
         }
     }
 }
