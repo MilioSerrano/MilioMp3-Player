@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import android.net.Uri
 import com.example.model.LocalTrack
+import com.example.model.UserPlaylist
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -22,13 +23,15 @@ data class FavoritesSnapshot(
     val artistKeys: Set<String> = emptySet(),
     val albumKeys: Set<String> = emptySet(),
     val trackIds: Set<String> = emptySet(),
-    val trackSignatures: Set<String> = emptySet()
+    val trackSignatures: Set<String> = emptySet(),
+    val playlists: List<UserPlaylist> = emptyList()
 ) {
     val isEmpty: Boolean
         get() = artistKeys.isEmpty() &&
             albumKeys.isEmpty() &&
             trackIds.isEmpty() &&
-            trackSignatures.isEmpty()
+            trackSignatures.isEmpty() &&
+            playlists.isEmpty()
 
     val totalCount: Int
         get() = artistKeys.size + albumKeys.size + maxOf(trackIds.size, trackSignatures.size)
@@ -76,6 +79,7 @@ object FavoritesSerializer {
         root.put("albums", JSONArray(snapshot.albumKeys.sorted()))
         root.put("trackSignatures", JSONArray(snapshot.trackSignatures.sorted()))
         root.put("trackIds", JSONArray(snapshot.trackIds.sorted()))
+        root.put("playlists", PlaylistsSerializer.toJsonArray(snapshot.playlists))
         return root.toString(2)
     }
 
@@ -87,6 +91,7 @@ object FavoritesSerializer {
                 root.has("albums") ||
                 root.has("trackSignatures") ||
                 root.has("trackIds") ||
+                root.has("playlists") ||
                 root.has("favoriteArtistKeys") ||
                 root.has("favoriteAlbumKeys") ||
                 root.has("favoriteTrackIds")
@@ -96,6 +101,7 @@ object FavoritesSerializer {
             val albums = readNormalizedSet(root, "albums", "favoriteAlbumKeys")
             val signatures = readRawSet(root, "trackSignatures", "favoriteTrackSignatures")
             val trackIds = readRawSet(root, "trackIds", "favoriteTrackIds")
+            val playlists = PlaylistsSerializer.fromJsonArray(root.optJSONArray("playlists"))
             val schemaVersion = root.optInt("schemaVersion", FavoritesSnapshot.CURRENT_SCHEMA_VERSION)
             val updatedAt = root.optLong("updatedAtEpochMs", System.currentTimeMillis())
 
@@ -105,7 +111,8 @@ object FavoritesSerializer {
                 artistKeys = artists,
                 albumKeys = albums,
                 trackIds = trackIds,
-                trackSignatures = signatures
+                trackSignatures = signatures,
+                playlists = playlists
             )
         }.getOrNull()
     }
@@ -117,7 +124,8 @@ object FavoritesSerializer {
             artistKeys = primary.artistKeys + incoming.artistKeys,
             albumKeys = primary.albumKeys + incoming.albumKeys,
             trackIds = primary.trackIds + incoming.trackIds,
-            trackSignatures = primary.trackSignatures + incoming.trackSignatures
+            trackSignatures = primary.trackSignatures + incoming.trackSignatures,
+            playlists = PlaylistsSerializer.merge(primary.playlists, incoming.playlists)
         )
     }
 

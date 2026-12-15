@@ -111,7 +111,7 @@ fun DisplayModeToggleRow(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
         modifier = modifier
@@ -136,8 +136,8 @@ fun DisplayModeToggleRow(
 
                 Box(
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(8.dp))
+                        .defaultMinSize(minWidth = 30.dp, minHeight = 30.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .background(
                             if (selected) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.surfaceContainerLow
@@ -155,8 +155,8 @@ fun DisplayModeToggleRow(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         modifier = Modifier
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .size(18.dp)
+                            .padding(horizontal = 7.dp, vertical = 5.dp)
+                            .size(16.dp)
                     )
                 }
             }

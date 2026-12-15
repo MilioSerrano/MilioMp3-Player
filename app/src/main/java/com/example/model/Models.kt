@@ -70,8 +70,37 @@ enum class ArtistSortOrder(val label: String) {
 enum class LibraryFilterTab(val label: String) {
     ARTISTS("Artists"),
     ALBUMS("Albums"),
-    TRACKS("Tracks")
+    TRACKS("Tracks"),
+    PLAYLISTS("Playlists")
 }
+
+enum class PlaylistSortOrder(val label: String) {
+    NAME_AZ("A–Z"),
+    YEAR("Year"),
+    RECENT("Recent"),
+    TRACK_COUNT("Tracks")
+}
+
+enum class PlaylistTrackSortOrder(val label: String) {
+    CUSTOM("Custom"),
+    TITLE_AZ("A–Z"),
+    YEAR("Year"),
+    ARTIST("Artist")
+}
+
+data class PlaylistTrackEntry(
+    val trackId: String,
+    val signature: String
+)
+
+data class UserPlaylist(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    val entries: List<PlaylistTrackEntry> = emptyList(),
+    val createdAtEpochMs: Long = System.currentTimeMillis(),
+    val updatedAtEpochMs: Long = System.currentTimeMillis()
+)
 
 enum class LibraryDisplayMode(val label: String) {
     LIST("List"),

@@ -12,6 +12,7 @@ import com.example.model.LibraryDisplayMode
 import com.example.model.NasProtocol
 import com.example.model.NasRepositoryConfig
 import com.example.model.RepeatMode
+import com.example.model.UserPlaylist
 import com.example.ui.theme.DEFAULT_HIGHLIGHT_COLOR_ARGB
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -34,7 +35,8 @@ data class StoredAppPreferences(
     val favoriteAlbumKeys: Set<String> = emptySet(),
     val favoriteTrackIds: Set<String> = emptySet(),
     val favoriteTrackSignatures: Set<String> = emptySet(),
-    val favoritesBackupFileUri: String? = null
+    val favoritesBackupFileUri: String? = null,
+    val playlists: List<UserPlaylist> = emptyList()
 )
 
 class LibraryPreferences(private val context: Context) {
@@ -54,6 +56,7 @@ class LibraryPreferences(private val context: Context) {
         val FAVORITE_TRACK_IDS = stringSetPreferencesKey("favorite_track_ids")
         val FAVORITE_TRACK_SIGNATURES = stringSetPreferencesKey("favorite_track_signatures")
         val FAVORITES_BACKUP_FILE_URI = stringPreferencesKey("favorites_backup_file_uri")
+        val PLAYLISTS_JSON = stringPreferencesKey("user_playlists_json")
     }
 
     val preferencesFlow: Flow<StoredAppPreferences> = context.sonocastDataStore.data.map { prefs: Preferences ->
@@ -70,6 +73,7 @@ class LibraryPreferences(private val context: Context) {
             runCatching { LibraryDisplayMode.valueOf(raw) }.getOrNull()
         } ?: LibraryDisplayMode.LIST
         val parsedNasRepos = parseNasRepositoriesJson(prefs[Keys.NAS_REPOSITORIES_JSON].orEmpty())
+        val parsedPlaylists = PlaylistsSerializer.fromJson(prefs[Keys.PLAYLISTS_JSON].orEmpty()).orEmpty()
 
         StoredAppPreferences(
             folderUris = prefs[Keys.FOLDER_URIS] ?: emptySet(),
@@ -85,7 +89,8 @@ class LibraryPreferences(private val context: Context) {
             favoriteAlbumKeys = prefs[Keys.FAVORITE_ALBUM_KEYS] ?: emptySet(),
             favoriteTrackIds = prefs[Keys.FAVORITE_TRACK_IDS] ?: emptySet(),
             favoriteTrackSignatures = prefs[Keys.FAVORITE_TRACK_SIGNATURES] ?: emptySet(),
-            favoritesBackupFileUri = prefs[Keys.FAVORITES_BACKUP_FILE_URI]?.takeIf { it.isNotBlank() }
+            favoritesBackupFileUri = prefs[Keys.FAVORITES_BACKUP_FILE_URI]?.takeIf { it.isNotBlank() },
+            playlists = parsedPlaylists
         )
     }
 
@@ -179,6 +184,12 @@ class LibraryPreferences(private val context: Context) {
             } else {
                 prefs[Keys.FAVORITES_BACKUP_FILE_URI] = uriString
             }
+        }
+    }
+
+    suspend fun savePlaylists(playlists: List<UserPlaylist>) {
+        context.sonocastDataStore.edit { prefs ->
+            prefs[Keys.PLAYLISTS_JSON] = PlaylistsSerializer.toJson(playlists)
         }
     }
 

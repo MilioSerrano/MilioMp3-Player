@@ -6,9 +6,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.FavoritesSerializer
 import com.example.data.FavoritesSnapshot
 import com.example.data.FavoritesVault
+import com.example.data.PlaylistsSerializer
+import com.example.data.PlaylistsVault
 import com.example.data.buildTrackFavoriteSignature
 import com.example.model.LibraryFilterTab
 import com.example.model.LocalTrack
+import com.example.model.PlaylistSortOrder
+import com.example.model.PlaylistTrackEntry
+import com.example.model.UserPlaylist
 import com.example.viewmodel.PlayerUiState
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -29,6 +34,7 @@ class FavoritesVaultTest {
         artist: String = "Iron Maiden",
         album: String = "Powerslave",
         title: String = "Aces High",
+        year: Int = 1984,
         fileName: String = "01 - Aces High.mp3"
     ): LocalTrack {
         return LocalTrack(
@@ -38,7 +44,7 @@ class FavoritesVaultTest {
             title = title,
             artist = artist,
             album = album,
-            year = 1984,
+            year = year,
             trackNumber = 1,
             durationMs = 271_000L,
             bitrateKbps = 320,
@@ -142,5 +148,63 @@ class FavoritesVaultTest {
         assertEquals(snapshot.albumKeys, reloaded.albumKeys)
         assertEquals(snapshot.trackIds, reloaded.trackIds)
         assertEquals(snapshot.trackSignatures, reloaded.trackSignatures)
+    }
+
+    @Test
+    fun `playlists vault persists merges and resolves portable track signatures`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val vault = PlaylistsVault(context)
+
+        val oldTrack = sampleTrack(id = "nas://old/aces.mp3", year = 1984)
+        val newTrack = sampleTrack(id = "content://local/aces.mp3", year = 1984)
+        val playlist = UserPlaylist(
+            id = "pl_1",
+            name = "80s Metal",
+            description = "Classic riffs",
+            entries = listOf(PlaylistsSerializer.entryForTrack(oldTrack)),
+            createdAtEpochMs = 1_000L,
+            updatedAtEpochMs = 2_000L
+        )
+
+        assertTrue(vault.writeInternalVault(listOf(playlist)))
+        val reloaded = vault.readInternalVault()
+        assertNotNull(reloaded)
+        val restoredList = reloaded!!
+        assertEquals(1, restoredList.size)
+        assertEquals("80s Metal", restoredList.first().name)
+        assertEquals("Classic riffs", restoredList.first().description)
+
+        val uiState = PlayerUiState(
+            tracks = listOf(newTrack),
+            playlists = restoredList
+        )
+        assertEquals(listOf(newTrack), uiState.resolvePlaylistTracks(restoredList.first()))
+    }
+
+    @Test
+    fun `playlists sort alphabetically and by release year`() {
+        val track1980 = sampleTrack(id = "t1", title = "Prowler", album = "Iron Maiden", year = 1980)
+        val track1990 = sampleTrack(id = "t2", title = "Painkiller", artist = "Judas Priest", album = "Painkiller", year = 1990)
+
+        val zetaClassic = UserPlaylist(
+            id = "pl_z",
+            name = "Zeta Classics",
+            entries = listOf(PlaylistTrackEntry(track1980.id, buildTrackFavoriteSignature(track1980)))
+        )
+        val alphaModern = UserPlaylist(
+            id = "pl_a",
+            name = "Alpha Thunder",
+            entries = listOf(PlaylistTrackEntry(track1990.id, buildTrackFavoriteSignature(track1990)))
+        )
+
+        val azState = PlayerUiState(
+            tracks = listOf(track1980, track1990),
+            playlists = listOf(zetaClassic, alphaModern),
+            playlistSortOrder = PlaylistSortOrder.NAME_AZ
+        )
+        assertEquals(listOf("pl_a", "pl_z"), azState.sortedPlaylists.map { it.id })
+
+        val yearState = azState.copy(playlistSortOrder = PlaylistSortOrder.YEAR)
+        assertEquals(listOf("pl_z", "pl_a"), yearState.sortedPlaylists.map { it.id })
     }
 }

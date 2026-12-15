@@ -41,8 +41,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Close
@@ -101,17 +103,26 @@ import com.example.model.LibraryDisplayMode
 import com.example.model.LibraryFilterTab
 import com.example.model.LibrarySortOrder
 import com.example.model.LocalTrack
+import com.example.model.PlaylistSortOrder
+import com.example.model.PlaylistTrackSortOrder
 import com.example.model.TransportState
+import com.example.model.UserPlaylist
 import com.example.model.formatDurationMs
 import com.example.ui.components.AcousticLevelBars
+import com.example.ui.components.AddToPlaylistPickerDialog
+import com.example.ui.components.AddTracksToPlaylistDialog
 import com.example.ui.components.AlbumArtworkImage
 import com.example.ui.components.ArtistWordmarkOrTitle
 import com.example.ui.components.CoverShowcaseItem
 import com.example.ui.components.CoverSlideshowView
 import com.example.ui.components.CoverTileGridView
+import com.example.ui.components.DeletePlaylistConfirmDialog
 import com.example.ui.components.DisplayModeToggleRow
 import com.example.ui.components.IronMaidenArtistHubBanner
 import com.example.ui.components.MetalHornsIcon
+import com.example.ui.components.PlaylistDetailSection
+import com.example.ui.components.PlaylistEditorDialog
+import com.example.ui.components.PlaylistsOverviewSection
 import com.example.ui.components.isIronMaidenArtist
 import com.example.ui.components.resolveArtistLogoPath
 import com.example.viewmodel.ArtistAlbumSection
@@ -131,6 +142,15 @@ fun LibraryScreen(
     onFilterTabChange: (LibraryFilterTab) -> Unit,
     onSelectArtist: (String?) -> Unit,
     onSelectAlbum: (String?) -> Unit,
+    onSelectPlaylist: (String?) -> Unit,
+    onPlaylistSortOrderChange: (PlaylistSortOrder) -> Unit,
+    onPlaylistTrackSortOrderChange: (PlaylistTrackSortOrder) -> Unit,
+    onCreatePlaylist: (String, String, List<LocalTrack>) -> Unit,
+    onUpdatePlaylist: (String, String, String) -> Unit,
+    onDeletePlaylist: (String) -> Unit,
+    onAddTracksToPlaylist: (String, List<LocalTrack>) -> Unit,
+    onRemoveTrackFromPlaylist: (String, LocalTrack) -> Unit,
+    onMoveTrackInPlaylist: (String, LocalTrack, Boolean) -> Unit,
     onToggleFavoritesFilter: () -> Unit,
     onToggleFavoriteArtist: (String) -> Unit,
     onToggleFavoriteAlbum: (String) -> Unit,
@@ -143,10 +163,19 @@ fun LibraryScreen(
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
     var showArtistSortMenu by remember { mutableStateOf(false) }
+    var showPlaylistSortMenu by remember { mutableStateOf(false) }
+    var showPlaylistTrackSortMenu by remember { mutableStateOf(false) }
     var isSearchExpanded by remember { mutableStateOf(false) }
     var expandedArtistAlbums by remember(uiState.selectedArtistFilter) {
         mutableStateOf(emptySet<String>())
     }
+    var showCreatePlaylistDialog by remember { mutableStateOf(false) }
+    var editingPlaylist by remember { mutableStateOf<UserPlaylist?>(null) }
+    var deletingPlaylist by remember { mutableStateOf<UserPlaylist?>(null) }
+    var addingTracksToPlaylist by remember { mutableStateOf<UserPlaylist?>(null) }
+    var pickingPlaylistForTrack by remember { mutableStateOf<LocalTrack?>(null) }
+    var pendingTrackForNewPlaylist by remember { mutableStateOf<LocalTrack?>(null) }
+
     // Persistent scroll and slideshow positions per category and drill-down level
     val artistsListState = rememberLazyListState()
     val artistsGridState = rememberLazyGridState()
@@ -159,6 +188,11 @@ fun LibraryScreen(
     val tracksListState = rememberLazyListState()
     val tracksGridState = rememberLazyGridState()
     var tracksSlideshowPage by rememberSaveable { mutableIntStateOf(0) }
+
+    val playlistsListState = rememberLazyListState()
+    val playlistDetailListState = remember(uiState.selectedPlaylistId) {
+        LazyListState()
+    }
 
     val artistContentListState = remember(uiState.selectedArtistFilter, uiState.artistSortOrder) {
         LazyListState()
@@ -195,7 +229,7 @@ fun LibraryScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp)
     ) {
-        // Tier 1: Top Header Bar with integrated top Search MP3 bar
+        // Tier 1: Compact Top Header Bar with integrated top Search MP3 bar
         AnimatedContent(
             targetState = searchActive,
             transitionSpec = {
@@ -204,11 +238,11 @@ fun LibraryScreen(
             label = "top_header_search_transition",
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 8.dp)
+                .padding(top = 2.dp, bottom = 4.dp)
         ) { isSearching ->
             if (isSearching) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
@@ -216,8 +250,8 @@ fun LibraryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .padding(horizontal = 4.dp),
+                            .defaultMinSize(minHeight = 42.dp)
+                            .padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
@@ -226,13 +260,14 @@ fun LibraryScreen(
                                 isSearchExpanded = false
                             },
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
+                                .size(40.dp)
                                 .testTag("close_search_button")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.cd_close),
-                                tint = MaterialTheme.colorScheme.onSurface
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
@@ -242,7 +277,11 @@ fun LibraryScreen(
                         ) {
                             if (uiState.searchQuery.isEmpty()) {
                                 Text(
-                                    text = "Search MP3s, artists, or albums",
+                                    text = if (uiState.filterTab == LibraryFilterTab.PLAYLISTS) {
+                                        "Search playlists or tracks"
+                                    } else {
+                                        "Search MP3s, artists, or albums"
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -268,13 +307,14 @@ fun LibraryScreen(
                             IconButton(
                                 onClick = { onSearchChange("") },
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
+                                    .size(40.dp)
                                     .testTag("clear_search_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
                                     contentDescription = stringResource(R.string.cd_clear_search),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -284,8 +324,8 @@ fun LibraryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .defaultMinSize(minHeight = 40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -301,53 +341,39 @@ fun LibraryScreen(
                             alignment = Alignment.CenterStart,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .widthIn(max = 228.dp)
-                                .heightIn(min = 24.dp, max = 34.dp)
+                                .widthIn(max = 200.dp)
+                                .heightIn(min = 22.dp, max = 30.dp)
                                 .testTag("app_top_logo")
                         )
                     }
 
                     if (uiState.tracks.isNotEmpty()) {
-                        Surface(
+                        IconButton(
                             onClick = { isSearchExpanded = true },
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
+                                .size(40.dp)
                                 .testTag("open_search_button")
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Search,
-                                    contentDescription = stringResource(R.string.cd_search),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Text(
-                                    text = "Search",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = stringResource(R.string.cd_search),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(21.dp)
+                            )
                         }
                     }
 
                     IconButton(
                         onClick = onOpenSettings,
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
+                            .size(40.dp)
                             .testTag("open_settings_button")
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
                             contentDescription = stringResource(R.string.cd_settings),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                 }
@@ -464,9 +490,9 @@ fun LibraryScreen(
                 }
             }
 
-            // Tier 2: Full-width segmented Artists | Albums | Tracks tabs
+            // Tier 2: Compact single-row segmented Artists | Albums | Tracks | Playlists tabs
             Surface(
-                shape = RoundedCornerShape(11.dp),
+                shape = RoundedCornerShape(9.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
@@ -474,8 +500,8 @@ fun LibraryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        .padding(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LibraryFilterTab.entries.forEach { tab ->
@@ -483,8 +509,8 @@ fun LibraryScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 36.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .defaultMinSize(minHeight = 32.dp)
+                                .clip(RoundedCornerShape(7.dp))
                                 .background(
                                     if (selected) MaterialTheme.colorScheme.primary
                                     else Color.Transparent
@@ -495,7 +521,7 @@ fun LibraryScreen(
                         ) {
                             Text(
                                 text = tab.label,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
@@ -503,68 +529,87 @@ fun LibraryScreen(
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 5.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // Tier 3: Balanced utility row (Count + Sort on left, List | Tiles | Slideshow on right)
-            val contextCountLabel = when {
-                uiState.filterTab == LibraryFilterTab.ARTISTS &&
-                    uiState.selectedArtistFilter == null &&
-                    uiState.selectedAlbumFilter == null -> {
-                    val count = uiState.filteredTracks.map { it.artist }.distinct().size
-                    "$count ${if (count == 1) "ARTIST" else "ARTISTS"}"
-                }
-                uiState.filterTab == LibraryFilterTab.ALBUMS &&
-                    uiState.selectedAlbumFilter == null &&
-                    uiState.selectedArtistFilter == null -> {
-                    val count = uiState.filteredTracks.map { it.album }.distinct().size
-                    "$count ${if (count == 1) "ALBUM" else "ALBUMS"}"
-                }
-                else -> {
-                    val count = uiState.filteredTracks.size
-                    "$count ${if (count == 1) "TRACK" else "TRACKS"}"
-                }
+            // Tier 3: Compact utility row tailored to active section
+            val activePlaylist = if (uiState.filterTab == LibraryFilterTab.PLAYLISTS) {
+                uiState.selectedPlaylist
+            } else {
+                null
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            if (activePlaylist != null) {
+                // Playlist detail compact breadcrumb + track sort + horns filter
                 Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Surface(
+                        onClick = { onSelectPlaylist(null) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .defaultMinSize(minHeight = 30.dp)
+                            .testTag("playlist_breadcrumb_back_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Playlists",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
                     Box {
                         Surface(
-                            onClick = { showSortMenu = true },
-                            shape = RoundedCornerShape(9.dp),
+                            onClick = { showPlaylistTrackSortMenu = true },
+                            shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("sort_order_chip")
+                                .defaultMinSize(minHeight = 30.dp)
+                                .testTag("playlist_track_sort_chip")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Sort,
                                     contentDescription = stringResource(R.string.cd_sort),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = uiState.sortOrder.label,
+                                    text = uiState.playlistTrackSortOrder.label,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1
@@ -572,14 +617,14 @@ fun LibraryScreen(
                             }
                         }
                         DropdownMenu(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false }
+                            expanded = showPlaylistTrackSortMenu,
+                            onDismissRequest = { showPlaylistTrackSortMenu = false }
                         ) {
-                            LibrarySortOrder.entries.forEach { order ->
+                            PlaylistTrackSortOrder.entries.forEach { order ->
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            text = if (order == uiState.sortOrder) {
+                                            if (order == uiState.playlistTrackSortOrder) {
                                                 "Sort by ${order.label} •"
                                             } else {
                                                 "Sort by ${order.label}"
@@ -587,8 +632,8 @@ fun LibraryScreen(
                                         )
                                     },
                                     onClick = {
-                                        onSortOrderChange(order)
-                                        showSortMenu = false
+                                        onPlaylistTrackSortOrderChange(order)
+                                        showPlaylistTrackSortMenu = false
                                     }
                                 )
                             }
@@ -597,7 +642,7 @@ fun LibraryScreen(
 
                     Surface(
                         onClick = onToggleFavoritesFilter,
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = if (uiState.showFavoritesOnly) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -612,11 +657,11 @@ fun LibraryScreen(
                             }
                         ),
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
+                            .defaultMinSize(minHeight = 30.dp)
                             .testTag("favorites_filter_chip")
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             MetalHornsIcon(
@@ -627,122 +672,352 @@ fun LibraryScreen(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-
-                    Text(
-                        text = contextCountLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                DisplayModeToggleRow(
-                    selectedMode = uiState.displayMode,
-                    onSelectMode = onDisplayModeChange
-                )
-            }
-
-            // Active sub-filter breadcrumb (when drilling into an Artist or Album)
-            val activeSubFilter = when {
-                uiState.selectedArtistFilter != null && uiState.selectedAlbumFilter != null ->
-                    "${uiState.selectedArtistFilter} · ${uiState.selectedAlbumFilter}"
-                uiState.selectedAlbumFilter != null -> uiState.selectedAlbumFilter
-                else -> uiState.selectedArtistFilter
-            }
-            if (activeSubFilter != null) {
+            } else if (uiState.filterTab == LibraryFilterTab.PLAYLISTS) {
+                // Playlists root compact utility strip: Sort + Count on left, + New button on right
+                val playlistCount = uiState.sortedPlaylists.size
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        onClick = {
-                            if (uiState.selectedAlbumFilter != null) {
-                                onSelectAlbum(null)
-                            } else {
-                                onSelectArtist(null)
-                            }
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .minimumInteractiveComponentSize()
-                            .testTag("library_breadcrumb_back_button")
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = activeSubFilter,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    if (uiState.selectedArtistFilter != null && uiState.selectedAlbumFilter == null) {
-                        Spacer(modifier = Modifier.weight(1f))
                         Box {
                             Surface(
-                                onClick = { showArtistSortMenu = true },
-                                shape = RoundedCornerShape(10.dp),
+                                onClick = { showPlaylistSortMenu = true },
+                                shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("artist_sort_order_button")
+                                    .defaultMinSize(minHeight = 30.dp)
+                                    .testTag("playlist_sort_order_chip")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.Sort,
-                                        contentDescription = "Sort artist tracks",
+                                        contentDescription = stringResource(R.string.cd_sort),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
-                                        text = uiState.artistSortOrder.label,
+                                        text = uiState.playlistSortOrder.label,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
                                     )
                                 }
                             }
                             DropdownMenu(
-                                expanded = showArtistSortMenu,
-                                onDismissRequest = { showArtistSortMenu = false }
+                                expanded = showPlaylistSortMenu,
+                                onDismissRequest = { showPlaylistSortMenu = false }
                             ) {
-                                ArtistSortOrder.entries.forEach { order ->
+                                PlaylistSortOrder.entries.forEach { order ->
                                     DropdownMenuItem(
-                                        text = { Text(order.label) },
+                                        text = {
+                                            Text(
+                                                if (order == uiState.playlistSortOrder) {
+                                                    "Sort by ${order.label} •"
+                                                } else {
+                                                    "Sort by ${order.label}"
+                                                }
+                                            )
+                                        },
                                         onClick = {
-                                            onArtistSortOrderChange(order)
-                                            showArtistSortMenu = false
+                                            onPlaylistSortOrderChange(order)
+                                            showPlaylistSortMenu = false
                                         }
                                     )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "$playlistCount ${if (playlistCount == 1) "PLAYLIST" else "PLAYLISTS"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    Surface(
+                        onClick = {
+                            pendingTrackForNewPlaylist = null
+                            showCreatePlaylistDialog = true
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 30.dp)
+                            .testTag("create_playlist_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.cd_create_playlist),
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "New",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Artists / Albums / Tracks compact utility strip
+                val contextCountLabel = when {
+                    uiState.filterTab == LibraryFilterTab.ARTISTS &&
+                        uiState.selectedArtistFilter == null &&
+                        uiState.selectedAlbumFilter == null -> {
+                        val count = uiState.filteredTracks.map { it.artist }.distinct().size
+                        "$count ${if (count == 1) "ARTIST" else "ARTISTS"}"
+                    }
+                    uiState.filterTab == LibraryFilterTab.ALBUMS &&
+                        uiState.selectedAlbumFilter == null &&
+                        uiState.selectedArtistFilter == null -> {
+                        val count = uiState.filteredTracks.map { it.album }.distinct().size
+                        "$count ${if (count == 1) "ALBUM" else "ALBUMS"}"
+                    }
+                    else -> {
+                        val count = uiState.filteredTracks.size
+                        "$count ${if (count == 1) "TRACK" else "TRACKS"}"
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box {
+                            Surface(
+                                onClick = { showSortMenu = true },
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 30.dp)
+                                    .testTag("sort_order_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                                        contentDescription = stringResource(R.string.cd_sort),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = uiState.sortOrder.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false }
+                            ) {
+                                LibrarySortOrder.entries.forEach { order ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = if (order == uiState.sortOrder) {
+                                                    "Sort by ${order.label} •"
+                                                } else {
+                                                    "Sort by ${order.label}"
+                                                }
+                                            )
+                                        },
+                                        onClick = {
+                                            onSortOrderChange(order)
+                                            showSortMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            onClick = onToggleFavoritesFilter,
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (uiState.showFavoritesOnly) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                            border = BorderStroke(
+                                width = 0.75.dp,
+                                color = if (uiState.showFavoritesOnly) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                }
+                            ),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 30.dp)
+                                .testTag("favorites_filter_chip")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                MetalHornsIcon(
+                                    filled = uiState.showFavoritesOnly,
+                                    contentDescription = stringResource(R.string.cd_filter_favorites),
+                                    tint = if (uiState.showFavoritesOnly) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = contextCountLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    DisplayModeToggleRow(
+                        selectedMode = uiState.displayMode,
+                        onSelectMode = onDisplayModeChange
+                    )
+                }
+
+                // Active sub-filter breadcrumb (when drilling into an Artist or Album)
+                val activeSubFilter = when {
+                    uiState.selectedArtistFilter != null && uiState.selectedAlbumFilter != null ->
+                        "${uiState.selectedArtistFilter} · ${uiState.selectedAlbumFilter}"
+                    uiState.selectedAlbumFilter != null -> uiState.selectedAlbumFilter
+                    else -> uiState.selectedArtistFilter
+                }
+                if (activeSubFilter != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 5.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            onClick = {
+                                if (uiState.selectedAlbumFilter != null) {
+                                    onSelectAlbum(null)
+                                } else {
+                                    onSelectArtist(null)
+                                }
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .defaultMinSize(minHeight = 30.dp)
+                                .testTag("library_breadcrumb_back_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = activeSubFilter,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        if (uiState.selectedArtistFilter != null && uiState.selectedAlbumFilter == null) {
+                            Spacer(modifier = Modifier.weight(1f))
+                            Box {
+                                Surface(
+                                    onClick = { showArtistSortMenu = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 30.dp)
+                                        .testTag("artist_sort_order_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                                            contentDescription = "Sort artist tracks",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = uiState.artistSortOrder.label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = showArtistSortMenu,
+                                    onDismissRequest = { showArtistSortMenu = false }
+                                ) {
+                                    ArtistSortOrder.entries.forEach { order ->
+                                        DropdownMenuItem(
+                                            text = { Text(order.label) },
+                                            onClick = {
+                                                onArtistSortOrderChange(order)
+                                                showArtistSortMenu = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -852,11 +1127,65 @@ fun LibraryScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             when {
+                uiState.filterTab == LibraryFilterTab.PLAYLISTS -> {
+                    if (activePlaylist != null) {
+                        PlaylistDetailSection(
+                            uiState = uiState,
+                            playlist = activePlaylist,
+                            listState = playlistDetailListState,
+                            bottomPadding = listBottomPadding,
+                            onPlayTrack = onPlayTrack,
+                            onAddToQueue = onAddToQueue,
+                            onToggleFavoriteTrack = onToggleFavoriteTrack,
+                            onAddTracksClick = { addingTracksToPlaylist = activePlaylist },
+                            onEditPlaylistClick = { editingPlaylist = activePlaylist },
+                            onDeletePlaylistClick = { deletingPlaylist = activePlaylist },
+                            onRemoveTrack = { track -> onRemoveTrackFromPlaylist(activePlaylist.id, track) },
+                            onMoveTrack = { track, moveUp ->
+                                onMoveTrackInPlaylist(activePlaylist.id, track, moveUp)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        PlaylistsOverviewSection(
+                            uiState = uiState,
+                            listState = playlistsListState,
+                            bottomPadding = listBottomPadding,
+                            onOpenPlaylist = onSelectPlaylist,
+                            onCreatePlaylistClick = {
+                                pendingTrackForNewPlaylist = null
+                                showCreatePlaylistDialog = true
+                            },
+                            onEditPlaylistClick = { editingPlaylist = it },
+                            onDeletePlaylistClick = { deletingPlaylist = it },
+                            onAddTracksClick = { addingTracksToPlaylist = it },
+                            onPlayPlaylist = { tracks ->
+                                tracks.firstOrNull()?.let { first -> onPlayTrack(first, tracks) }
+                            },
+                            onShufflePlaylist = { tracks ->
+                                val shuffled = tracks.shuffled()
+                                shuffled.firstOrNull()?.let { first -> onPlayTrack(first, shuffled) }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
                 uiState.filterTab == LibraryFilterTab.ARTISTS &&
                     uiState.selectedArtistFilter == null &&
                     uiState.selectedAlbumFilter == null -> {
                     val artistGroups = uiState.filteredTracks.groupBy { it.artist }.toList()
-                        .sortedBy { it.first.lowercase() }
+                        .let { groups ->
+                            if (uiState.sortOrder == LibrarySortOrder.YEAR) {
+                                groups.sortedWith(
+                                    compareBy<Pair<String, List<LocalTrack>>> { (_, list) ->
+                                        list.map { it.year }.filter { it > 0 }.minOrNull() ?: Int.MAX_VALUE
+                                    }.thenBy { it.first.lowercase() }
+                                )
+                            } else {
+                                groups.sortedBy { it.first.lowercase() }
+                            }
+                        }
                     val emptyFavTitle = if (uiState.showFavoritesOnly) "No favourite artists yet" else "No matching artists found"
                     val emptyFavSubtitle = if (uiState.showFavoritesOnly) {
                         "Tap the horns on any artist to save them to your favourites."
@@ -1320,7 +1649,8 @@ fun LibraryScreen(
                                             },
                                             onPlayTrack = { track -> onPlayTrack(track, tracks) },
                                             onPlayNext = { track -> onAddToQueue(track, true) },
-                                            onAddToQueue = { track -> onAddToQueue(track, false) }
+                                            onAddToQueue = { track -> onAddToQueue(track, false) },
+                                            onAddToPlaylist = { track -> pickingPlaylistForTrack = track }
                                         )
                                     }
                                 } else {
@@ -1335,7 +1665,8 @@ fun LibraryScreen(
                                             onToggleFavorite = { onToggleFavoriteTrack(track.id) },
                                             onPlay = { onPlayTrack(track, tracks) },
                                             onPlayNext = { onAddToQueue(track, true) },
-                                            onAddToQueue = { onAddToQueue(track, false) }
+                                            onAddToQueue = { onAddToQueue(track, false) },
+                                            onAddToPlaylist = { pickingPlaylistForTrack = track }
                                         )
                                     }
                                 }
@@ -1478,6 +1809,67 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    if (showCreatePlaylistDialog) {
+        PlaylistEditorDialog(
+            existingPlaylist = null,
+            onDismiss = {
+                showCreatePlaylistDialog = false
+                pendingTrackForNewPlaylist = null
+            },
+            onSave = { name, description ->
+                val seed = listOfNotNull(pendingTrackForNewPlaylist)
+                onCreatePlaylist(name, description, seed)
+                pendingTrackForNewPlaylist = null
+            }
+        )
+    }
+
+    editingPlaylist?.let { target ->
+        PlaylistEditorDialog(
+            existingPlaylist = target,
+            onDismiss = { editingPlaylist = null },
+            onSave = { name, description ->
+                onUpdatePlaylist(target.id, name, description)
+            }
+        )
+    }
+
+    deletingPlaylist?.let { target ->
+        DeletePlaylistConfirmDialog(
+            playlist = target,
+            onDismiss = { deletingPlaylist = null },
+            onConfirmDelete = { onDeletePlaylist(target.id) }
+        )
+    }
+
+    addingTracksToPlaylist?.let { target ->
+        val freshTarget = uiState.playlists.firstOrNull { it.id == target.id } ?: target
+        AddTracksToPlaylistDialog(
+            playlist = freshTarget,
+            allTracks = uiState.tracks,
+            isFavoriteTrack = uiState::isTrackFavorite,
+            onDismiss = { addingTracksToPlaylist = null },
+            onConfirmAdd = { chosen ->
+                onAddTracksToPlaylist(freshTarget.id, chosen)
+            }
+        )
+    }
+
+    pickingPlaylistForTrack?.let { track ->
+        AddToPlaylistPickerDialog(
+            track = track,
+            playlists = uiState.playlists,
+            onDismiss = { pickingPlaylistForTrack = null },
+            onSelectPlaylist = { playlist ->
+                onAddTracksToPlaylist(playlist.id, listOf(track))
+            },
+            onCreateNewWithTrack = {
+                pendingTrackForNewPlaylist = track
+                showCreatePlaylistDialog = true
+            }
+        )
     }
 }
 
@@ -1723,7 +2115,8 @@ private fun TrackListCard(
     onToggleFavorite: () -> Unit,
     onPlay: () -> Unit,
     onPlayNext: () -> Unit,
-    onAddToQueue: () -> Unit
+    onAddToQueue: () -> Unit,
+    onAddToPlaylist: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -1867,6 +2260,16 @@ private fun TrackListCard(
                         onClick = {
                             menuExpanded = false
                             onToggleFavorite()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to Playlist") },
+                        leadingIcon = {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onAddToPlaylist()
                         }
                     )
                     DropdownMenuItem(
@@ -2134,7 +2537,8 @@ private fun ExpandableArtistAlbumCard(
     onShuffleAlbum: () -> Unit,
     onPlayTrack: (LocalTrack) -> Unit,
     onPlayNext: (LocalTrack) -> Unit,
-    onAddToQueue: (LocalTrack) -> Unit
+    onAddToQueue: (LocalTrack) -> Unit,
+    onAddToPlaylist: (LocalTrack) -> Unit
 ) {
     val coverArt = section.tracks.firstNotNullOfOrNull { it.albumArtPath }
     val totalMs = section.tracks.sumOf { it.durationMs }
@@ -2322,7 +2726,8 @@ private fun ExpandableArtistAlbumCard(
                             onToggleFavorite = { onToggleFavoriteTrack(track.id) },
                             onPlay = { onPlayTrack(track) },
                             onPlayNext = { onPlayNext(track) },
-                            onAddToQueue = { onAddToQueue(track) }
+                            onAddToQueue = { onAddToQueue(track) },
+                            onAddToPlaylist = { onAddToPlaylist(track) }
                         )
                         if (index < section.tracks.lastIndex) {
                             HorizontalDivider(
@@ -2348,7 +2753,8 @@ private fun ArtistAlbumTrackRow(
     onToggleFavorite: () -> Unit,
     onPlay: () -> Unit,
     onPlayNext: () -> Unit,
-    onAddToQueue: () -> Unit
+    onAddToQueue: () -> Unit,
+    onAddToPlaylist: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -2461,6 +2867,16 @@ private fun ArtistAlbumTrackRow(
                     onClick = {
                         menuExpanded = false
                         onToggleFavorite()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Add to Playlist") },
+                    leadingIcon = {
+                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onAddToPlaylist()
                     }
                 )
                 DropdownMenuItem(

@@ -32,4 +32,9 @@
     <string name="cd_favorite_add">Add to favourites</string>
     <string name="cd_favorite_remove">Remove from favourites</string>
     <string name="cd_filter_favorites">Filter favourites only</string>
+    <string name="cd_create_playlist">Create playlist</string>
+    <string name="cd_edit_playlist">Edit playlist</string>
+    <string name="cd_delete_playlist">Delete playlist</string>
+    <string name="cd_add_to_playlist">Add to playlist</string>
+    <string name="cd_remove_from_playlist">Remove from playlist</string>
 </resources>

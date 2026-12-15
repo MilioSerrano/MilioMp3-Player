@@ -3,6 +3,7 @@
     <!-- Preserve DataStore preferences & the atomic favourites vault while excluding regenerable image caches so Auto Backup never exceeds Android's 25 MB quota -->
     <include domain="file" path="datastore" />
     <include domain="file" path="miliop3_favourites_vault.json" />
+    <include domain="file" path="miliop3_playlists_vault.json" />
     <exclude domain="file" path="album_art" />
     <exclude domain="file" path="artist_logos" />
     <exclude domain="file" path="artist_logo_misses" />

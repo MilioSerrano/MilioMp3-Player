@@ -397,15 +397,15 @@ fun LibrarySettingsScreen(
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "FAVOURITES VAULT & BACKUP",
+                                        text = "FAVOURITES & PLAYLISTS VAULT",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = "$artistFavCount artists · $albumFavCount albums · $trackFavCount tracks",
+                                        text = "$artistFavCount artists · $albumFavCount albums · $trackFavCount tracks · ${uiState.playlists.size} playlists",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -413,9 +413,9 @@ fun LibrarySettingsScreen(
 
                             Text(
                                 text = if (hasBackupLink) {
-                                    "Auto-sync active (${formatFolderDisplayName(uiState.favoritesBackupFileUri!!)}). Every change is mirrored automatically so your favourites survive app updates, reinstalls, and new phones."
+                                    "Auto-sync active (${formatFolderDisplayName(uiState.favoritesBackupFileUri!!)}). Every favourite and playlist change is mirrored automatically across app updates, reinstalls, and new phones."
                                 } else {
-                                    "Favourites are stored in a dual on-device vault with Android Auto Backup and portable track matching. Export once to enable live auto-sync to an external file that survives clean reinstalls."
+                                    "Favourites and playlists are stored in a dual on-device vault with Android Auto Backup and portable track matching. Export once to enable live auto-sync to an external file that survives clean reinstalls."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

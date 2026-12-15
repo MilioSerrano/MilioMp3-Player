@@ -18,6 +18,8 @@ import com.example.data.Mp3LibraryRepository
 import com.example.data.NasConnectionTestResult
 import com.example.data.NasCredentialStore
 import com.example.data.NasMusicClient
+import com.example.data.PlaylistsSerializer
+import com.example.data.PlaylistsVault
 import com.example.data.StoredAppPreferences
 import com.example.data.buildTrackFavoriteSignature
 import com.example.data.normalizeArtistLogoKey
@@ -29,8 +31,11 @@ import com.example.model.LibrarySortOrder
 import com.example.model.LocalTrack
 import com.example.model.NasProtocol
 import com.example.model.NasRepositoryConfig
+import com.example.model.PlaylistSortOrder
+import com.example.model.PlaylistTrackSortOrder
 import com.example.model.RepeatMode
 import com.example.model.TransportState
+import com.example.model.UserPlaylist
 import com.example.playback.LocalAudioPlayer
 import com.example.playback.MediaControlCommand
 import com.example.playback.MediaPlaybackService
@@ -78,6 +83,11 @@ data class PlayerUiState(
     val favoriteTrackIds: Set<String> = emptySet(),
     val favoriteTrackSignatures: Set<String> = emptySet(),
     val favoritesBackupFileUri: String? = null,
+    // Playlists
+    val playlists: List<UserPlaylist> = emptyList(),
+    val selectedPlaylistId: String? = null,
+    val playlistSortOrder: PlaylistSortOrder = PlaylistSortOrder.NAME_AZ,
+    val playlistTrackSortOrder: PlaylistTrackSortOrder = PlaylistTrackSortOrder.CUSTOM,
     // Queue & Local Playback
     val queue: List<LocalTrack> = emptyList(),
     val currentQueueIndex: Int = -1,
@@ -103,6 +113,92 @@ data class PlayerUiState(
 
     val favoriteTrackCount: Int
         get() = maxOf(favoriteTrackIds.size, favoriteTrackSignatures.size)
+
+    val selectedPlaylist: UserPlaylist?
+        get() = selectedPlaylistId?.let { id -> playlists.firstOrNull { it.id == id } }
+
+    fun resolvePlaylistTracks(playlist: UserPlaylist): List<LocalTrack> {
+        if (playlist.entries.isEmpty() || tracks.isEmpty()) return emptyList()
+        val byId = tracks.associateBy { it.id }
+        val bySignature = tracks.associateBy { buildTrackFavoriteSignature(it) }
+        return playlist.entries.mapNotNull { entry ->
+            byId[entry.trackId] ?: entry.signature.takeIf { it.isNotEmpty() }?.let { bySignature[it] }
+        }
+    }
+
+    fun resolvePlaylistYear(playlist: UserPlaylist): Int {
+        return resolvePlaylistTracks(playlist)
+            .map { it.year }
+            .filter { it > 0 }
+            .minOrNull() ?: 0
+    }
+
+    fun resolvePlaylistYearSpan(playlist: UserPlaylist): String? {
+        val years = resolvePlaylistTracks(playlist).map { it.year }.filter { it > 0 }
+        if (years.isEmpty()) return null
+        val minYear = years.min()
+        val maxYear = years.max()
+        return if (minYear == maxYear) minYear.toString() else "$minYear–$maxYear"
+    }
+
+    val sortedPlaylists: List<UserPlaylist>
+        get() {
+            val q = searchQuery.trim().lowercase()
+            val matching = playlists.filter { playlist ->
+                q.isEmpty() ||
+                    playlist.name.lowercase().contains(q) ||
+                    playlist.description.lowercase().contains(q) ||
+                    resolvePlaylistTracks(playlist).any { track ->
+                        track.title.lowercase().contains(q) ||
+                            track.artist.lowercase().contains(q) ||
+                            track.album.lowercase().contains(q)
+                    }
+            }
+            return when (playlistSortOrder) {
+                PlaylistSortOrder.NAME_AZ -> matching.sortedBy { it.name.lowercase() }
+                PlaylistSortOrder.YEAR -> matching.sortedWith(
+                    compareBy<UserPlaylist> {
+                        val yr = resolvePlaylistYear(it)
+                        if (yr > 0) yr else Int.MAX_VALUE
+                    }.thenBy { it.name.lowercase() }
+                )
+                PlaylistSortOrder.RECENT -> matching.sortedByDescending { it.updatedAtEpochMs }
+                PlaylistSortOrder.TRACK_COUNT -> matching.sortedWith(
+                    compareByDescending<UserPlaylist> { resolvePlaylistTracks(it).size }
+                        .thenBy { it.name.lowercase() }
+                )
+            }
+        }
+
+    val selectedPlaylistTracks: List<LocalTrack>
+        get() {
+            val playlist = selectedPlaylist ?: return emptyList()
+            val resolved = resolvePlaylistTracks(playlist)
+            val q = searchQuery.trim().lowercase()
+            val filtered = resolved.filter { track ->
+                val matchesSearch = q.isEmpty() ||
+                    track.title.lowercase().contains(q) ||
+                    track.artist.lowercase().contains(q) ||
+                    track.album.lowercase().contains(q)
+                val matchesFav = !showFavoritesOnly || isTrackFavorite(track)
+                matchesSearch && matchesFav
+            }
+            return when (playlistTrackSortOrder) {
+                PlaylistTrackSortOrder.CUSTOM -> filtered
+                PlaylistTrackSortOrder.TITLE_AZ -> filtered.sortedBy { it.title.lowercase() }
+                PlaylistTrackSortOrder.YEAR -> filtered.sortedWith(
+                    compareBy<LocalTrack> { if (it.year > 0) it.year else Int.MAX_VALUE }
+                        .thenBy { it.album.lowercase() }
+                        .thenBy { if (it.trackNumber > 0) it.trackNumber else Int.MAX_VALUE }
+                        .thenBy { it.title.lowercase() }
+                )
+                PlaylistTrackSortOrder.ARTIST -> filtered.sortedWith(
+                    compareBy<LocalTrack> { it.artist.lowercase() }
+                        .thenBy { if (it.year > 0) it.year else Int.MAX_VALUE }
+                        .thenBy { it.title.lowercase() }
+                )
+            }
+        }
 
     fun isFavoriteArtist(artist: String): Boolean {
         val key = normalizeFavoriteKey(artist)
@@ -264,6 +360,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val appContext = application.applicationContext
     private val preferences = LibraryPreferences(appContext)
     private val favoritesVault = FavoritesVault(appContext)
+    private val playlistsVault = PlaylistsVault(appContext)
     private val nasCredentialStore = NasCredentialStore(appContext)
     private val nasMusicClient = NasMusicClient(nasCredentialStore)
     private val libraryRepository = Mp3LibraryRepository(appContext, nasMusicClient)
@@ -335,32 +432,48 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         artistKeys = stored.favoriteArtistKeys,
                         albumKeys = stored.favoriteAlbumKeys,
                         trackIds = stored.favoriteTrackIds,
-                        trackSignatures = stored.favoriteTrackSignatures
+                        trackSignatures = stored.favoriteTrackSignatures,
+                        playlists = stored.playlists
                     )
                     val internalVaultSnapshot = favoritesVault.readInternalVault()
+                    val internalPlaylistsVault = playlistsVault.readInternalVault().orEmpty()
                     val mergedFavorites = if (internalVaultSnapshot != null) {
                         FavoritesSerializer.merge(dataStoreSnapshot, internalVaultSnapshot)
                     } else {
                         dataStoreSnapshot
                     }
+                    val mergedPlaylists = PlaylistsSerializer.merge(
+                        mergedFavorites.playlists,
+                        internalPlaylistsVault
+                    )
+                    val fullMergedSnapshot = mergedFavorites.copy(playlists = mergedPlaylists)
 
-                    val dataStoreNeedsHeal = mergedFavorites.artistKeys != dataStoreSnapshot.artistKeys ||
-                        mergedFavorites.albumKeys != dataStoreSnapshot.albumKeys ||
-                        mergedFavorites.trackIds != dataStoreSnapshot.trackIds ||
-                        mergedFavorites.trackSignatures != dataStoreSnapshot.trackSignatures
-                    val vaultNeedsHeal = internalVaultSnapshot == null && !mergedFavorites.isEmpty ||
+                    val dataStoreNeedsHeal = fullMergedSnapshot.artistKeys != dataStoreSnapshot.artistKeys ||
+                        fullMergedSnapshot.albumKeys != dataStoreSnapshot.albumKeys ||
+                        fullMergedSnapshot.trackIds != dataStoreSnapshot.trackIds ||
+                        fullMergedSnapshot.trackSignatures != dataStoreSnapshot.trackSignatures
+                    val playlistsDataStoreNeedsHeal = mergedPlaylists != stored.playlists
+                    val vaultNeedsHeal = internalVaultSnapshot == null && !fullMergedSnapshot.isEmpty ||
                         (internalVaultSnapshot != null && (
-                            mergedFavorites.artistKeys != internalVaultSnapshot.artistKeys ||
-                                mergedFavorites.albumKeys != internalVaultSnapshot.albumKeys ||
-                                mergedFavorites.trackIds != internalVaultSnapshot.trackIds ||
-                                mergedFavorites.trackSignatures != internalVaultSnapshot.trackSignatures
+                            fullMergedSnapshot.artistKeys != internalVaultSnapshot.artistKeys ||
+                                fullMergedSnapshot.albumKeys != internalVaultSnapshot.albumKeys ||
+                                fullMergedSnapshot.trackIds != internalVaultSnapshot.trackIds ||
+                                fullMergedSnapshot.trackSignatures != internalVaultSnapshot.trackSignatures ||
+                                fullMergedSnapshot.playlists != internalVaultSnapshot.playlists
                             ))
+                    val playlistsVaultNeedsHeal = mergedPlaylists != internalPlaylistsVault && mergedPlaylists.isNotEmpty()
 
                     if (dataStoreNeedsHeal) {
-                        preferences.saveAllFavorites(mergedFavorites)
+                        preferences.saveAllFavorites(fullMergedSnapshot)
+                    }
+                    if (playlistsDataStoreNeedsHeal) {
+                        preferences.savePlaylists(mergedPlaylists)
                     }
                     if (vaultNeedsHeal) {
-                        favoritesVault.writeInternalVault(mergedFavorites)
+                        favoritesVault.writeInternalVault(fullMergedSnapshot)
+                    }
+                    if (playlistsVaultNeedsHeal) {
+                        playlistsVault.writeInternalVault(mergedPlaylists)
                     }
 
                     _uiState.update { state ->
@@ -372,11 +485,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             repeatMode = stored.repeatMode,
                             displayMode = stored.displayMode,
                             highlightColorArgb = stored.highlightColorArgb,
-                            favoriteArtistKeys = mergedFavorites.artistKeys,
-                            favoriteAlbumKeys = mergedFavorites.albumKeys,
-                            favoriteTrackIds = mergedFavorites.trackIds,
-                            favoriteTrackSignatures = mergedFavorites.trackSignatures,
-                            favoritesBackupFileUri = stored.favoritesBackupFileUri
+                            favoriteArtistKeys = fullMergedSnapshot.artistKeys,
+                            favoriteAlbumKeys = fullMergedSnapshot.albumKeys,
+                            favoriteTrackIds = fullMergedSnapshot.trackIds,
+                            favoriteTrackSignatures = fullMergedSnapshot.trackSignatures,
+                            favoritesBackupFileUri = stored.favoritesBackupFileUri,
+                            playlists = mergedPlaylists
                         )
                     }
                 } else {
@@ -389,7 +503,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             favoriteAlbumKeys = stored.favoriteAlbumKeys,
                             favoriteTrackIds = stored.favoriteTrackIds,
                             favoriteTrackSignatures = stored.favoriteTrackSignatures,
-                            favoritesBackupFileUri = stored.favoritesBackupFileUri
+                            favoritesBackupFileUri = stored.favoritesBackupFileUri,
+                            playlists = stored.playlists
                         )
                     }
                 }
@@ -604,8 +719,163 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 filterTab = tab,
                 selectedArtistFilter = null,
+                selectedAlbumFilter = null,
+                selectedPlaylistId = null
+            )
+        }
+    }
+
+    fun selectPlaylist(playlistId: String?) {
+        _uiState.update {
+            it.copy(
+                selectedPlaylistId = playlistId,
+                selectedArtistFilter = null,
                 selectedAlbumFilter = null
             )
+        }
+    }
+
+    fun setPlaylistSortOrder(order: PlaylistSortOrder) {
+        _uiState.update { it.copy(playlistSortOrder = order) }
+    }
+
+    fun setPlaylistTrackSortOrder(order: PlaylistTrackSortOrder) {
+        _uiState.update { it.copy(playlistTrackSortOrder = order) }
+    }
+
+    fun createPlaylist(
+        name: String,
+        description: String = "",
+        initialTracks: List<LocalTrack> = emptyList()
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val entries = initialTracks.map { PlaylistsSerializer.entryForTrack(it) }
+        val newPlaylist = UserPlaylist(
+            id = "pl_${UUID.randomUUID().toString().take(10)}",
+            name = cleanName,
+            description = description.trim(),
+            entries = entries,
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now
+        )
+        val updated = _uiState.value.playlists + newPlaylist
+        _uiState.update { it.copy(playlists = updated) }
+        persistPlaylistsAndBackup(updated)
+        postMessage("Created playlist \"$cleanName\"")
+    }
+
+    fun updatePlaylistDetails(playlistId: String, name: String, description: String) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val updated = _uiState.value.playlists.map { playlist ->
+            if (playlist.id == playlistId) {
+                playlist.copy(
+                    name = cleanName,
+                    description = description.trim(),
+                    updatedAtEpochMs = now
+                )
+            } else {
+                playlist
+            }
+        }
+        _uiState.update { it.copy(playlists = updated) }
+        persistPlaylistsAndBackup(updated)
+        postMessage("Playlist updated")
+    }
+
+    fun deletePlaylist(playlistId: String) {
+        val existing = _uiState.value.playlists.firstOrNull { it.id == playlistId } ?: return
+        val updated = _uiState.value.playlists.filterNot { it.id == playlistId }
+        _uiState.update { state ->
+            state.copy(
+                playlists = updated,
+                selectedPlaylistId = if (state.selectedPlaylistId == playlistId) null else state.selectedPlaylistId
+            )
+        }
+        persistPlaylistsAndBackup(updated)
+        postMessage("Deleted \"${existing.name}\"")
+    }
+
+    fun addTracksToPlaylist(playlistId: String, tracksToAdd: List<LocalTrack>) {
+        if (tracksToAdd.isEmpty()) return
+        val target = _uiState.value.playlists.firstOrNull { it.id == playlistId } ?: return
+        val now = System.currentTimeMillis()
+        val existingEntries = target.entries.toMutableList()
+        var addedCount = 0
+        for (track in tracksToAdd) {
+            val alreadyPresent = existingEntries.any { PlaylistsSerializer.matchesTrack(it, track) }
+            if (!alreadyPresent) {
+                existingEntries.add(PlaylistsSerializer.entryForTrack(track))
+                addedCount++
+            }
+        }
+        if (addedCount == 0) {
+            postMessage("Already in \"${target.name}\"")
+            return
+        }
+        val updated = _uiState.value.playlists.map { playlist ->
+            if (playlist.id == playlistId) {
+                playlist.copy(entries = existingEntries, updatedAtEpochMs = now)
+            } else {
+                playlist
+            }
+        }
+        _uiState.update { it.copy(playlists = updated) }
+        persistPlaylistsAndBackup(updated)
+        val label = if (addedCount == 1) "1 track" else "$addedCount tracks"
+        postMessage("Added $label to \"${target.name}\"")
+    }
+
+    fun removeTrackFromPlaylist(playlistId: String, track: LocalTrack) {
+        val now = System.currentTimeMillis()
+        val updated = _uiState.value.playlists.map { playlist ->
+            if (playlist.id == playlistId) {
+                val filtered = playlist.entries.filterNot { PlaylistsSerializer.matchesTrack(it, track) }
+                playlist.copy(entries = filtered, updatedAtEpochMs = now)
+            } else {
+                playlist
+            }
+        }
+        _uiState.update { it.copy(playlists = updated) }
+        persistPlaylistsAndBackup(updated)
+    }
+
+    fun moveTrackInPlaylist(playlistId: String, track: LocalTrack, moveUp: Boolean) {
+        val target = _uiState.value.playlists.firstOrNull { it.id == playlistId } ?: return
+        val entries = target.entries.toMutableList()
+        val currentIdx = entries.indexOfFirst { PlaylistsSerializer.matchesTrack(it, track) }
+        if (currentIdx == -1) return
+        val newIdx = if (moveUp) currentIdx - 1 else currentIdx + 1
+        if (newIdx !in entries.indices) return
+        val item = entries.removeAt(currentIdx)
+        entries.add(newIdx, item)
+        val now = System.currentTimeMillis()
+        val updated = _uiState.value.playlists.map { playlist ->
+            if (playlist.id == playlistId) {
+                playlist.copy(entries = entries, updatedAtEpochMs = now)
+            } else {
+                playlist
+            }
+        }
+        _uiState.update { it.copy(playlists = updated) }
+        persistPlaylistsAndBackup(updated)
+    }
+
+    private fun persistPlaylistsAndBackup(playlists: List<UserPlaylist>) {
+        viewModelScope.launch {
+            preferences.savePlaylists(playlists)
+            playlistsVault.writeInternalVault(playlists)
+            val snapshot = currentFavoritesSnapshot().copy(playlists = playlists)
+            favoritesVault.writeInternalVault(snapshot)
+            val backupUriStr = _uiState.value.favoritesBackupFileUri
+            if (!backupUriStr.isNullOrBlank()) {
+                runCatching {
+                    favoritesVault.writeToExternalUri(Uri.parse(backupUriStr), snapshot)
+                }
+            }
         }
     }
 
@@ -640,6 +910,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun navigateBackLibraryFilter() {
         _uiState.update { state ->
             when {
+                state.selectedPlaylistId != null -> state.copy(selectedPlaylistId = null)
                 state.selectedAlbumFilter != null -> state.copy(selectedAlbumFilter = null)
                 state.selectedArtistFilter != null -> state.copy(selectedArtistFilter = null)
                 else -> state
@@ -788,11 +1059,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     favoriteArtistKeys = merged.artistKeys,
                     favoriteAlbumKeys = merged.albumKeys,
                     favoriteTrackIds = merged.trackIds,
-                    favoriteTrackSignatures = merged.trackSignatures
+                    favoriteTrackSignatures = merged.trackSignatures,
+                    playlists = merged.playlists
                 )
             }
             preferences.saveAllFavorites(merged)
+            preferences.savePlaylists(merged.playlists)
             favoritesVault.writeInternalVault(merged)
+            playlistsVault.writeInternalVault(merged.playlists)
 
             // If we have write access to the imported file, mirror merged favourites back and link auto-sync
             val syncedBack = if (hasWriteAccess) {
@@ -810,8 +1084,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
             val trackCount = maxOf(merged.trackIds.size, merged.trackSignatures.size)
             val syncNote = if (syncedBack) " · auto-sync linked" else ""
+            val playlistNote = if (merged.playlists.isNotEmpty()) ", ${merged.playlists.size} playlists" else ""
             postMessage(
-                "Favourites restored: ${merged.artistKeys.size} artists, ${merged.albumKeys.size} albums, $trackCount tracks$syncNote"
+                "Restored: ${merged.artistKeys.size} artists, ${merged.albumKeys.size} albums, $trackCount tracks$playlistNote$syncNote"
             )
         }
     }
@@ -830,18 +1105,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             artistKeys = state.favoriteArtistKeys,
             albumKeys = state.favoriteAlbumKeys,
             trackIds = state.favoriteTrackIds,
-            trackSignatures = state.favoriteTrackSignatures
+            trackSignatures = state.favoriteTrackSignatures,
+            playlists = state.playlists
         )
     }
 
     private fun persistFavoritesSnapshot(snapshot: FavoritesSnapshot) {
+        val enrichedSnapshot = if (snapshot.playlists.isEmpty() && _uiState.value.playlists.isNotEmpty()) {
+            snapshot.copy(playlists = _uiState.value.playlists)
+        } else {
+            snapshot
+        }
         viewModelScope.launch {
-            preferences.saveAllFavorites(snapshot)
-            favoritesVault.writeInternalVault(snapshot)
+            preferences.saveAllFavorites(enrichedSnapshot)
+            favoritesVault.writeInternalVault(enrichedSnapshot)
             val backupUriStr = _uiState.value.favoritesBackupFileUri
             if (!backupUriStr.isNullOrBlank()) {
                 runCatching {
-                    favoritesVault.writeToExternalUri(Uri.parse(backupUriStr), snapshot)
+                    favoritesVault.writeToExternalUri(Uri.parse(backupUriStr), enrichedSnapshot)
                 }
             }
         }

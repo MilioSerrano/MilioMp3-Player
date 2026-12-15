@@ -163,7 +163,9 @@ private fun MilioP3PlayerApp(
         !uiState.isNowPlayingExpanded &&
         !uiState.isQueueVisible &&
         !uiState.isSettingsVisible &&
-        (uiState.selectedArtistFilter != null || uiState.selectedAlbumFilter != null)
+        (uiState.selectedArtistFilter != null ||
+            uiState.selectedAlbumFilter != null ||
+            uiState.selectedPlaylistId != null)
     ) {
         BackHandler {
             viewModel.navigateBackLibraryFilter()
@@ -215,6 +217,15 @@ private fun MilioP3PlayerApp(
                 onFilterTabChange = viewModel::setFilterTab,
                 onSelectArtist = viewModel::selectArtistFilter,
                 onSelectAlbum = viewModel::selectAlbumFilter,
+                onSelectPlaylist = viewModel::selectPlaylist,
+                onPlaylistSortOrderChange = viewModel::setPlaylistSortOrder,
+                onPlaylistTrackSortOrderChange = viewModel::setPlaylistTrackSortOrder,
+                onCreatePlaylist = viewModel::createPlaylist,
+                onUpdatePlaylist = viewModel::updatePlaylistDetails,
+                onDeletePlaylist = viewModel::deletePlaylist,
+                onAddTracksToPlaylist = viewModel::addTracksToPlaylist,
+                onRemoveTrackFromPlaylist = viewModel::removeTrackFromPlaylist,
+                onMoveTrackInPlaylist = viewModel::moveTrackInPlaylist,
                 onToggleFavoritesFilter = viewModel::toggleFavoritesFilter,
                 onToggleFavoriteArtist = viewModel::toggleFavoriteArtist,
                 onToggleFavoriteAlbum = viewModel::toggleFavoriteAlbum,
