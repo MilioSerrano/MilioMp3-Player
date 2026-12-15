@@ -53,9 +53,11 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -64,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -111,7 +114,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlayingScreen(
     uiState: PlayerUiState,
@@ -575,34 +578,101 @@ fun NowPlayingScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    // Narrower, refined Seek Scrubber
+                    // Narrower, slim Seek Scrubber with centered glowing thumb
+                    val primaryAccent = MaterialTheme.colorScheme.primary
+                    val inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
+                    val seekFraction = (displayedPositionMs.toFloat() / effectiveDuration.toFloat()).coerceIn(0f, 1f)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 28.dp)
                     ) {
-                        Slider(
-                            value = displayedPositionMs.toFloat().coerceIn(0f, effectiveDuration.toFloat()),
-                            onValueChange = { value ->
-                                isScrubbing = true
-                                scrubPositionMs = value
-                            },
-                            onValueChangeFinished = {
-                                isScrubbing = false
-                                onSeekTo(scrubPositionMs.toLong())
-                            },
-                            valueRange = 0f..effectiveDuration.toFloat(),
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("now_playing_seek_slider")
-                        )
+                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 24.dp) {
+                            Slider(
+                                value = displayedPositionMs.toFloat().coerceIn(0f, effectiveDuration.toFloat()),
+                                onValueChange = { value ->
+                                    isScrubbing = true
+                                    scrubPositionMs = value
+                                },
+                                onValueChangeFinished = {
+                                    isScrubbing = false
+                                    onSeekTo(scrubPositionMs.toLong())
+                                },
+                                valueRange = 0f..effectiveDuration.toFloat(),
+                                thumb = {
+                                    Box(
+                                        modifier = Modifier.size(22.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        // Soft radial glow halo
+                                        Box(
+                                            modifier = Modifier
+                                                .size(if (isScrubbing) 22.dp else 19.dp)
+                                                .background(
+                                                    brush = Brush.radialGradient(
+                                                        0.0f to primaryAccent.copy(alpha = if (isScrubbing) 0.70f else 0.50f),
+                                                        0.55f to primaryAccent.copy(alpha = if (isScrubbing) 0.28f else 0.18f),
+                                                        1.0f to Color.Transparent
+                                                    ),
+                                                    shape = CircleShape
+                                                )
+                                        )
+                                        // Crisp centered thumb dot
+                                        Box(
+                                            modifier = Modifier
+                                                .size(if (isScrubbing) 12.dp else 10.dp)
+                                                .background(
+                                                    color = primaryAccent,
+                                                    shape = CircleShape
+                                                )
+                                        )
+                                    }
+                                },
+                                track = {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(22.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        // Inactive track
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(3.5.dp)
+                                                .clip(CircleShape)
+                                                .background(inactiveTrackColor)
+                                        )
+                                        // Subtle glow behind active progress
+                                        if (seekFraction > 0f) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(seekFraction)
+                                                    .height(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(primaryAccent.copy(alpha = 0.24f))
+                                            )
+                                            // Crisp active track
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(seekFraction)
+                                                    .height(3.5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(primaryAccent)
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(24.dp)
+                                    .testTag("now_playing_seek_slider")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(2.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -621,7 +691,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     // Transport Deck
                     Row(
