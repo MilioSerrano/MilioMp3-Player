@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalTextStyle
@@ -10,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -17,13 +19,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.example.R
 import com.example.data.normalizeArtistLogoKey
 import java.io.File
+
+private const val BUNDLED_IRON_MAIDEN_LOGO_MARKER = "bundled://iron_maiden_logo"
 
 fun resolveArtistLogoPath(
     artistName: String?,
     artistLogoPaths: Map<String, String>
 ): String? {
+    if (isIronMaidenArtist(artistName)) return BUNDLED_IRON_MAIDEN_LOGO_MARKER
     val key = normalizeArtistLogoKey(artistName)
     if (key.isEmpty()) return null
     return artistLogoPaths[key]?.takeIf { it.isNotBlank() }
@@ -33,12 +39,13 @@ fun hasArtistWordmark(
     artistName: String?,
     artistLogoPaths: Map<String, String>
 ): Boolean {
+    if (isIronMaidenArtist(artistName)) return true
     return resolveArtistLogoPath(artistName, artistLogoPaths) != null
 }
 
 /**
- * Displays an artist's cached/folder PNG logo when available,
- * gracefully falling back to clean styled text otherwise.
+ * Displays the bundled custom Iron Maiden logo for Iron Maiden, or an artist's
+ * cached/folder PNG logo when available, gracefully falling back to clean styled text.
  */
 @Composable
 fun ArtistWordmarkOrTitle(
@@ -52,6 +59,19 @@ fun ArtistWordmarkOrTitle(
     textAlign: TextAlign? = null,
     modifier: Modifier = Modifier
 ) {
+    if (isIronMaidenArtist(artistName) || logoPath == BUNDLED_IRON_MAIDEN_LOGO_MARKER) {
+        Image(
+            painter = painterResource(id = R.drawable.iron_maiden_logo),
+            contentDescription = artistName,
+            contentScale = ContentScale.Fit,
+            alignment = alignment,
+            modifier = modifier
+                .height(logoHeight)
+                .widthIn(max = maxLogoWidth)
+        )
+        return
+    }
+
     val context = LocalContext.current
     if (!logoPath.isNullOrBlank()) {
         AsyncImage(

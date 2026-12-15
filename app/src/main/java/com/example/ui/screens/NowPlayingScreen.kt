@@ -52,7 +52,6 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,7 +65,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -160,9 +158,6 @@ fun NowPlayingScreen(
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
-    val isScrolledToQueue by remember {
-        derivedStateOf { listState.firstVisibleItemIndex >= 1 }
-    }
 
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubPositionMs by remember { mutableFloatStateOf(uiState.positionMs.toFloat()) }
@@ -189,16 +184,6 @@ fun NowPlayingScreen(
                 append("TRACK ${uiState.currentQueueIndex + 1} OF ${uiState.queue.size} · ")
             }
             append(track.formatLabel)
-        }
-    }
-
-    val scrollToQueueOrTop: () -> Unit = {
-        coroutineScope.launch {
-            if (isScrolledToQueue) {
-                listState.animateScrollToItem(0)
-            } else {
-                listState.animateScrollToItem(1)
-            }
         }
     }
 
@@ -378,46 +363,12 @@ fun NowPlayingScreen(
                                 .padding(horizontal = 8.dp)
                         )
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = scrollToQueueOrTop,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("now_playing_queue_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                    contentDescription = stringResource(R.string.cd_queue),
-                                    tint = if (isScrolledToQueue) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    onStopPlayback()
-                                    onCollapse()
-                                },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("now_playing_stop_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Stop,
-                                    contentDescription = stringResource(R.string.cd_stop),
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
+                        Spacer(modifier = Modifier.size(48.dp))
                     }
 
                     Spacer(modifier = Modifier.height(2.dp))
 
-                    // Maximized Full-Width Album Art with optional top band logo overlay
+                    // Maximized Full-Width Album Art with optional bottom band logo overlay
                     val isFavTrack = uiState.isFavoriteTrack(track.id)
                     val isFavArtist = uiState.isFavoriteArtist(track.artist)
                     val isFavAlbum = uiState.isFavoriteAlbum(track.album)
@@ -469,19 +420,19 @@ fun NowPlayingScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(artSize * 0.28f)
-                                            .align(Alignment.TopCenter)
+                                            .align(Alignment.BottomCenter)
                                             .background(
                                                 Brush.verticalGradient(
-                                                    0.0f to Color.Black.copy(alpha = 0.72f),
-                                                    0.55f to Color.Black.copy(alpha = 0.34f),
-                                                    1.0f to Color.Transparent
+                                                    0.0f to Color.Transparent,
+                                                    0.45f to Color.Black.copy(alpha = 0.36f),
+                                                    1.0f to Color.Black.copy(alpha = 0.78f)
                                                 )
                                             )
                                     )
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .align(Alignment.TopCenter)
+                                            .align(Alignment.BottomCenter)
                                             .combinedClickable(
                                                 onClick = { onExploreArtist(track.artist) },
                                                 onLongClick = {
@@ -489,7 +440,7 @@ fun NowPlayingScreen(
                                                     onToggleFavoriteArtist(track.artist)
                                                 }
                                             )
-                                            .padding(top = 10.dp, start = 16.dp, end = 16.dp)
+                                            .padding(bottom = 10.dp, start = 16.dp, end = 16.dp)
                                             .testTag("now_playing_cover_artist_logo"),
                                         contentAlignment = Alignment.Center
                                     ) {

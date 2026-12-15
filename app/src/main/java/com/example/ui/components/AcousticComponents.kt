@@ -2,15 +2,19 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +42,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,8 +58,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -61,6 +74,8 @@ import coil.request.ImageRequest
 import com.example.R
 import com.example.model.LocalTrack
 import com.example.model.TransportState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.sin
@@ -167,6 +182,20 @@ fun MiniPlayerBar(
         0f
     }
 
+    val density = LocalDensity.current
+    val openThresholdPx = with(density) { 32.dp.toPx() }
+    val immediateOpenThresholdPx = with(density) { 78.dp.toPx() }
+    val maxLiftPx = with(density) { 96.dp.toPx() }
+    val flickDeltaThresholdPx = with(density) { 8.dp.toPx() }
+    val flickMinDragPx = with(density) { 10.dp.toPx() }
+
+    val coroutineScope = rememberCoroutineScope()
+    val currentOnExpand by rememberUpdatedState(onExpand)
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var snapBackJob by remember { mutableStateOf<Job?>(null) }
+
+    val pullProgress = (-dragOffsetPx / openThresholdPx).coerceIn(0f, 1f)
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -177,6 +206,68 @@ fun MiniPlayerBar(
                     1.0f to MaterialTheme.colorScheme.background
                 )
             )
+            .pointerInput(openThresholdPx, immediateOpenThresholdPx, maxLiftPx) {
+                var lastDragAmount = 0f
+                var expandedThisGesture = false
+
+                fun animateSnapBack() {
+                    val startValue = dragOffsetPx
+                    if (startValue == 0f) return
+                    snapBackJob?.cancel()
+                    snapBackJob = coroutineScope.launch {
+                        animate(
+                            initialValue = startValue,
+                            targetValue = 0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) { value, _ ->
+                            dragOffsetPx = value
+                        }
+                    }
+                }
+
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        snapBackJob?.cancel()
+                        dragOffsetPx = 0f
+                        lastDragAmount = 0f
+                        expandedThisGesture = false
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        if (expandedThisGesture) return@detectVerticalDragGestures
+                        val nextOffset = (dragOffsetPx + dragAmount).coerceIn(-maxLiftPx, 0f)
+                        if (nextOffset < 0f || dragOffsetPx < 0f) {
+                            change.consume()
+                            dragOffsetPx = nextOffset
+                            lastDragAmount = dragAmount
+                            if (dragOffsetPx <= -immediateOpenThresholdPx) {
+                                expandedThisGesture = true
+                                dragOffsetPx = 0f
+                                currentOnExpand()
+                            }
+                        }
+                    },
+                    onDragEnd = {
+                        if (expandedThisGesture) return@detectVerticalDragGestures
+                        val shouldExpand = dragOffsetPx <= -openThresholdPx ||
+                            (dragOffsetPx <= -flickMinDragPx && lastDragAmount <= -flickDeltaThresholdPx)
+                        if (shouldExpand) {
+                            expandedThisGesture = true
+                            dragOffsetPx = 0f
+                            currentOnExpand()
+                        } else {
+                            animateSnapBack()
+                        }
+                    },
+                    onDragCancel = {
+                        if (!expandedThisGesture) {
+                            animateSnapBack()
+                        }
+                    }
+                )
+            }
             .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)
     ) {
         Surface(
@@ -194,6 +285,9 @@ fun MiniPlayerBar(
             shadowElevation = 14.dp,
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    translationY = dragOffsetPx * 0.55f
+                }
                 .clip(RoundedCornerShape(14.dp))
                 .clickable(onClick = onExpand)
                 .testTag("mini_player_bar")
@@ -208,12 +302,27 @@ fun MiniPlayerBar(
                                 MaterialTheme.colorScheme.primaryContainer
                             )
                         )
-                    )
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 5.dp)
+                        .size(width = 28.dp, height = 3.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (pullProgress >= 1f) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)
+                            }
+                        )
+                        .testTag("mini_player_drag_handle")
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
