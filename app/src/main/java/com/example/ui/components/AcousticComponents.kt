@@ -222,7 +222,7 @@ fun MiniPlayerBar(
                     ) {
                         AlbumArtworkImage(
                             albumArtPath = track.albumArtPath,
-                            size = 44.dp,
+                            size = 50.dp,
                             cornerRadius = 4.dp
                         )
                     }
@@ -253,8 +253,8 @@ fun MiniPlayerBar(
                                 ArtistWordmarkOrTitle(
                                     artistName = track.artist,
                                     logoPath = artistLogoPath,
-                                    logoHeight = 13.dp,
-                                    maxLogoWidth = 96.dp
+                                    logoHeight = 20.dp,
+                                    maxLogoWidth = 140.dp
                                 )
                                 if (track.album.isNotBlank() && track.album != "Local Library") {
                                     Text(

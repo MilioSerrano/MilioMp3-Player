@@ -254,14 +254,14 @@ fun CoverTileGridView(
     }
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 150.dp),
+        columns = GridCells.Adaptive(minSize = 156.dp),
         state = gridState,
         modifier = modifier
             .fillMaxWidth()
             .testTag("library_tiles_grid"),
         contentPadding = PaddingValues(top = 2.dp, bottom = bottomPadding),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (onPlayAll != null || onShuffleAll != null) {
             item(
@@ -276,32 +276,32 @@ fun CoverTileGridView(
                 ) {
                     if (onPlayAll != null) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(7.dp),
                             color = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 32.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .defaultMinSize(minHeight = 28.dp)
+                                .clip(RoundedCornerShape(7.dp))
                                 .clickable(onClick = onPlayAll)
                                 .testTag("tiles_play_all_button")
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.PlayArrow,
                                     contentDescription = null,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
                                 Text(
                                     text = "Play All",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1
                                 )
                             }
@@ -309,21 +309,21 @@ fun CoverTileGridView(
                     }
                     if (onShuffleAll != null) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(7.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 32.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .defaultMinSize(minHeight = 28.dp)
+                                .clip(RoundedCornerShape(7.dp))
                                 .clickable(onClick = onShuffleAll)
                                 .testTag("tiles_shuffle_all_button")
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -331,12 +331,12 @@ fun CoverTileGridView(
                                     imageVector = Icons.Filled.Shuffle,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
                                 Text(
                                     text = shuffleAllLabel ?: "Shuffle",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1
                                 )
                             }
@@ -482,23 +482,27 @@ private fun CoverTileCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        horizontal = 9.dp,
-                        vertical = if (item.subtitle.isNotBlank()) 8.dp else 7.dp
+                        horizontal = 8.dp,
+                        vertical = if (item.subtitle.isNotBlank()) 7.dp else 6.dp
                     )
             ) {
                 if (item.isArtistFallback && !item.artistLogoPath.isNullOrBlank()) {
                     ArtistWordmarkOrTitle(
                         artistName = item.title,
                         logoPath = item.artistLogoPath,
-                        logoHeight = 18.dp,
-                        maxLogoWidth = 148.dp,
+                        logoHeight = 32.dp,
+                        maxLogoWidth = 220.dp,
+                        alignment = Alignment.Center,
+                        textAlign = TextAlign.Center,
                         textStyle = MaterialTheme.typography.titleSmall,
                         textColor = if (item.isCurrent || item.isFavorite) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
-                        modifier = Modifier.padding(vertical = 1.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp)
                     )
                 } else {
                     Text(
@@ -585,13 +589,13 @@ fun CoverSlideshowView(
     ) {
         val availableWidth = maxWidth
         val availableHeight = maxHeight
-        val reservedVerticalSpace = if (onShuffleAll != null) 202.dp else 166.dp
+        val reservedVerticalSpace = 132.dp
         val targetCoverSize = minOf(
-            availableWidth - 76.dp,
-            (availableHeight - reservedVerticalSpace).coerceAtLeast(168.dp),
-            340.dp
-        ).coerceAtLeast(156.dp)
-        val horizontalPadding = ((availableWidth - targetCoverSize) / 2f).coerceAtLeast(24.dp)
+            availableWidth - 28.dp,
+            (availableHeight - reservedVerticalSpace).coerceAtLeast(220.dp),
+            460.dp
+        ).coerceAtLeast(200.dp)
+        val horizontalPadding = ((availableWidth - targetCoverSize) / 2f).coerceAtLeast(14.dp)
 
         // Atmospheric blurred ambient cover glow behind the slideshow
         BlurredArtworkBackdrop(
@@ -617,14 +621,14 @@ fun CoverSlideshowView(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 14.dp),
+                .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             HorizontalPager(
                 state = pagerState,
                 contentPadding = PaddingValues(horizontal = horizontalPadding),
-                pageSpacing = 14.dp,
+                pageSpacing = 10.dp,
                 beyondViewportPageCount = 2,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -735,14 +739,14 @@ fun CoverSlideshowView(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Left / Right slide navigation controls + counter
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 420.dp)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -832,15 +836,15 @@ fun CoverSlideshowView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 460.dp)
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (activeItem.isArtistFallback && !activeItem.artistLogoPath.isNullOrBlank()) {
                     ArtistWordmarkOrTitle(
                         artistName = activeItem.title,
                         logoPath = activeItem.artistLogoPath,
-                        logoHeight = 30.dp,
-                        maxLogoWidth = 240.dp,
+                        logoHeight = 52.dp,
+                        maxLogoWidth = 340.dp,
                         alignment = Alignment.Center,
                         textAlign = TextAlign.Center,
                         textStyle = MaterialTheme.typography.titleLarge,
@@ -849,7 +853,9 @@ fun CoverSlideshowView(
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
-                        modifier = Modifier.padding(vertical = 2.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
                     )
                 } else {
                     Text(
@@ -878,65 +884,60 @@ fun CoverSlideshowView(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Compact action row for the active slide (tap cover to open tracks)
+            // Single compact row: Play · Shuffle/Queue · Shuffle All
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 310.dp)
-                    .padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .widthIn(max = 380.dp)
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(7.dp),
                     color = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 34.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .defaultMinSize(minHeight = 28.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .clickable(onClick = activeItem.onPlay)
                         .testTag("slideshow_play_button")
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Filled.PlayArrow,
                             contentDescription = null,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(13.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = "Play",
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(7.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 34.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .defaultMinSize(minHeight = 28.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .clickable(onClick = activeItem.onShuffleOrQueue)
                         .testTag("slideshow_secondary_button")
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -948,54 +949,50 @@ fun CoverSlideshowView(
                             },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = if (activeItem.secondaryIsQueue) "Queue" else "Shuffle",
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
-            }
 
-            if (onShuffleAll != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 310.dp)
-                        .padding(horizontal = 24.dp)
-                        .defaultMinSize(minHeight = 32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onShuffleAll)
-                        .testTag("slideshow_shuffle_all_button")
-                ) {
-                    Row(
+                if (onShuffleAll != null) {
+                    Surface(
+                        shape = RoundedCornerShape(7.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                            .defaultMinSize(minHeight = 28.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .clickable(onClick = onShuffleAll)
+                            .testTag("slideshow_shuffle_all_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Shuffle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = shuffleAllLabel ?: "Shuffle All",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Shuffle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "Shuffle All",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }

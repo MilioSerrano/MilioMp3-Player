@@ -318,7 +318,7 @@ fun NowPlayingScreen(
                 .widthIn(max = 560.dp)
                 .align(Alignment.TopCenter)
                 .testTag("now_playing_scroll_container"),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Main Now Playing Deck
@@ -421,7 +421,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
 
                     // Prominent Main Album Art (long-press to add/remove track favourite)
                     val isFavTrack = uiState.isFavoriteTrack(track.id)
@@ -433,7 +433,7 @@ fun NowPlayingScreen(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        val artSize = (maxWidth * 0.96f).coerceIn(256.dp, 400.dp)
+                        val artSize = maxWidth.coerceIn(280.dp, 500.dp)
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(
@@ -468,7 +468,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     // Track Title (long-press to add/remove track favourite)
                     Text(
@@ -524,14 +524,15 @@ fun NowPlayingScreen(
                                 ArtistWordmarkOrTitle(
                                     artistName = track.artist,
                                     logoPath = artistLogoPath,
-                                    logoHeight = 22.dp,
-                                    maxLogoWidth = 195.dp
+                                    logoHeight = 42.dp,
+                                    maxLogoWidth = 300.dp,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = "Explore artist ${track.artist}",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             } else {
                                 Icon(

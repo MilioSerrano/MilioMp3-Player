@@ -425,7 +425,7 @@ fun PlaylistDetailSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(7.dp),
                             color = if (tracks.isNotEmpty()) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -438,8 +438,8 @@ fun PlaylistDetailSection(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 32.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .defaultMinSize(minHeight = 28.dp)
+                                .clip(RoundedCornerShape(7.dp))
                                 .clickable(enabled = tracks.isNotEmpty()) {
                                     tracks.firstOrNull()?.let { onPlayTrack(it, tracks) }
                                 }
@@ -448,22 +448,22 @@ fun PlaylistDetailSection(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.PlayArrow,
                                     contentDescription = null,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Play", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Play", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                             }
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(7.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = if (tracks.isNotEmpty()) {
                                 MaterialTheme.colorScheme.onSurface
@@ -473,8 +473,8 @@ fun PlaylistDetailSection(
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 32.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .defaultMinSize(minHeight = 28.dp)
+                                .clip(RoundedCornerShape(7.dp))
                                 .clickable(enabled = tracks.isNotEmpty()) {
                                     val shuffled = tracks.shuffled()
                                     shuffled.firstOrNull()?.let { onPlayTrack(it, shuffled) }
@@ -484,7 +484,7 @@ fun PlaylistDetailSection(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -496,26 +496,26 @@ fun PlaylistDetailSection(
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                                     },
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Shuffle", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Shuffle", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                             }
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(7.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                             modifier = Modifier
-                                .defaultMinSize(minHeight = 32.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .defaultMinSize(minHeight = 28.dp)
+                                .clip(RoundedCornerShape(7.dp))
                                 .clickable(onClick = onAddTracksClick)
                                 .testTag("playlist_detail_add_tracks_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -523,10 +523,10 @@ fun PlaylistDetailSection(
                                     imageVector = Icons.Filled.Add,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
-                                Text("Add", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                Text("Add", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                             }
                         }
 

@@ -374,63 +374,26 @@ fun IronMaidenArtistHubBanner(
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .padding(vertical = 2.dp)
+                        .testTag("iron_maiden_hub_logo_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .padding(vertical = 4.dp)
-                            .testTag("iron_maiden_hub_logo_button"),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        ArtistWordmarkOrTitle(
-                            artistName = "Iron Maiden",
-                            logoPath = logoPath,
-                            logoHeight = 44.dp,
-                            maxLogoWidth = 260.dp,
-                            textStyle = MaterialTheme.typography.headlineSmall,
-                            textColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Surface(
-                            onClick = { shoutPulseCount++ },
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("iron_maiden_up_the_irons_badge")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Bolt,
-                                    contentDescription = stringResource(R.string.cd_up_the_irons),
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "UP THE IRONS",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
+                    ArtistWordmarkOrTitle(
+                        artistName = "Iron Maiden",
+                        logoPath = logoPath,
+                        logoHeight = 76.dp,
+                        maxLogoWidth = 440.dp,
+                        alignment = Alignment.Center,
+                        textStyle = MaterialTheme.typography.headlineMedium,
+                        textColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 AnimatedVisibility(
@@ -445,11 +408,44 @@ fun IronMaidenArtistHubBanner(
                     )
                 }
 
-                Text(
-                    text = "$albumCount ${if (albumCount == 1) "ALBUM" else "ALBUMS"} · $trackCount ${if (trackCount == 1) "TRACK" else "TRACKS"} · EDWARDS STAGE MODE",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "$albumCount ${if (albumCount == 1) "ALBUM" else "ALBUMS"} · $trackCount ${if (trackCount == 1) "TRACK" else "TRACKS"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Surface(
+                        onClick = { shoutPulseCount++ },
+                        shape = RoundedCornerShape(7.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
+                        modifier = Modifier.testTag("iron_maiden_up_the_irons_badge")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Bolt,
+                                contentDescription = stringResource(R.string.cd_up_the_irons),
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "UP THE IRONS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
 
                 // Special Playback Modes for Iron Maiden
                 Row(

@@ -232,7 +232,7 @@ fun LibraryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 10.dp)
     ) {
         // Tier 1: Compact Top Header Bar with integrated top Search MP3 bar
         AnimatedContent(
@@ -346,8 +346,8 @@ fun LibraryScreen(
                             alignment = Alignment.CenterStart,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .widthIn(max = 200.dp)
-                                .heightIn(min = 22.dp, max = 30.dp)
+                                .widthIn(max = 260.dp)
+                                .heightIn(min = 28.dp, max = 40.dp)
                                 .testTag("app_top_logo")
                         )
                     }
@@ -1052,15 +1052,15 @@ fun LibraryScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         if (artistLogo != null) {
                             ArtistWordmarkOrTitle(
                                 artistName = selectedArtist,
                                 logoPath = artistLogo,
-                                logoHeight = 72.dp,
-                                maxLogoWidth = 440.dp,
+                                logoHeight = 96.dp,
+                                maxLogoWidth = 520.dp,
                                 alignment = Alignment.Center,
                                 textAlign = TextAlign.Center,
                                 textStyle = MaterialTheme.typography.headlineMedium,
@@ -1454,7 +1454,7 @@ fun LibraryScreen(
                                             ) {
                                                 AlbumArtworkImage(
                                                     albumArtPath = albumArt,
-                                                    size = 64.dp,
+                                                    size = 92.dp,
                                                     cornerRadius = 10.dp
                                                 )
                                                 Column(
@@ -1476,8 +1476,8 @@ fun LibraryScreen(
                                                         ArtistWordmarkOrTitle(
                                                             artistName = albumArtist,
                                                             logoPath = artistLogo,
-                                                            logoHeight = 16.dp,
-                                                            maxLogoWidth = 140.dp,
+                                                            logoHeight = 28.dp,
+                                                            maxLogoWidth = 220.dp,
                                                             textStyle = MaterialTheme.typography.labelMedium,
                                                             textColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
@@ -1514,45 +1514,45 @@ fun LibraryScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Surface(
-                                                shape = RoundedCornerShape(8.dp),
+                                                shape = RoundedCornerShape(7.dp),
                                                 color = MaterialTheme.colorScheme.primary,
                                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .defaultMinSize(minHeight = 32.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .defaultMinSize(minHeight = 28.dp)
+                                                    .clip(RoundedCornerShape(7.dp))
                                                     .clickable { onPlayTrack(tracks.first(), tracks) }
                                                     .testTag("play_all_tracks_button")
                                             ) {
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        .padding(horizontal = 8.dp, vertical = 5.dp),
                                                     horizontalArrangement = Arrangement.Center,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Filled.PlayArrow,
                                                         contentDescription = null,
-                                                        modifier = Modifier.size(15.dp)
+                                                        modifier = Modifier.size(13.dp)
                                                     )
-                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Spacer(modifier = Modifier.width(3.dp))
                                                     Text(
                                                         text = "Play All",
-                                                        style = MaterialTheme.typography.labelMedium,
+                                                        style = MaterialTheme.typography.labelSmall,
                                                         maxLines = 1
                                                     )
                                                 }
                                             }
                                             Surface(
-                                                shape = RoundedCornerShape(8.dp),
+                                                shape = RoundedCornerShape(7.dp),
                                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                                 contentColor = MaterialTheme.colorScheme.onSurface,
                                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .defaultMinSize(minHeight = 32.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .defaultMinSize(minHeight = 28.dp)
+                                                    .clip(RoundedCornerShape(7.dp))
                                                     .clickable {
                                                         val shuffled = tracks.shuffled()
                                                         onPlayTrack(shuffled.first(), shuffled)
@@ -1562,7 +1562,7 @@ fun LibraryScreen(
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        .padding(horizontal = 8.dp, vertical = 5.dp),
                                                     horizontalArrangement = Arrangement.Center,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
@@ -1570,12 +1570,12 @@ fun LibraryScreen(
                                                         imageVector = Icons.Filled.Shuffle,
                                                         contentDescription = null,
                                                         tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(14.dp)
+                                                        modifier = Modifier.size(13.dp)
                                                     )
-                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Spacer(modifier = Modifier.width(3.dp))
                                                     Text(
                                                         text = "Shuffle",
-                                                        style = MaterialTheme.typography.labelMedium,
+                                                        style = MaterialTheme.typography.labelSmall,
                                                         maxLines = 1
                                                     )
                                                 }
@@ -2134,13 +2134,13 @@ private fun TrackListCard(
             Box(contentAlignment = Alignment.Center) {
                 AlbumArtworkImage(
                     albumArtPath = track.albumArtPath,
-                    size = 46.dp,
+                    size = 52.dp,
                     cornerRadius = 4.dp
                 )
                 if (isCurrent) {
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(52.dp)
                             .clip(RoundedCornerShape(4.dp))
                             .background(Color.Black.copy(alpha = 0.55f)),
                         contentAlignment = Alignment.Center
@@ -2284,22 +2284,22 @@ private fun GroupedCollectionList(
         if (groups.isNotEmpty()) {
             item(key = "group_shuffle_all_row") {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(7.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 1.dp)
-                        .defaultMinSize(minHeight = 32.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .defaultMinSize(minHeight = 28.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .clickable(onClick = onShuffleAll)
                         .testTag(if (isArtist) "shuffle_all_artists_button" else "shuffle_all_albums_button")
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -2307,12 +2307,12 @@ private fun GroupedCollectionList(
                             imageVector = Icons.Filled.Shuffle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
-                        Spacer(modifier = Modifier.width(5.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (isArtist) "Shuffle All Artists" else "Shuffle All Albums",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             maxLines = 1
                         )
                     }
@@ -2329,7 +2329,7 @@ private fun GroupedCollectionList(
             val hasRowLogo = isArtist && (resolvedLogoPath != null || isMaidenArtistRow)
             val haptic = LocalHapticFeedback.current
             val cardCorner = if (isArtist) 10.dp else 12.dp
-            val thumbSize = if (isArtist) 40.dp else 48.dp
+            val thumbSize = if (isArtist) 46.dp else 56.dp
 
             Surface(
                 shape = RoundedCornerShape(cardCorner),
@@ -2359,10 +2359,10 @@ private fun GroupedCollectionList(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = if (isArtist) 8.dp else 10.dp,
+                            start = if (isArtist) 6.dp else 8.dp,
                             end = if (isArtist) 2.dp else 4.dp,
-                            top = if (isArtist) 2.dp else 7.dp,
-                            bottom = if (isArtist) 2.dp else 7.dp
+                            top = if (isArtist) 2.dp else 6.dp,
+                            bottom = if (isArtist) 2.dp else 6.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -2384,7 +2384,7 @@ private fun GroupedCollectionList(
                                 imageVector = if (isArtist) Icons.Filled.Person else Icons.Filled.Album,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(if (isArtist) 20.dp else 22.dp)
+                                modifier = Modifier.size(if (isArtist) 22.dp else 24.dp)
                             )
                         }
                     }
@@ -2399,8 +2399,8 @@ private fun GroupedCollectionList(
                             ArtistWordmarkOrTitle(
                                 artistName = name,
                                 logoPath = resolvedLogoPath,
-                                logoHeight = 24.dp,
-                                maxLogoWidth = 160.dp,
+                                logoHeight = 36.dp,
+                                maxLogoWidth = 220.dp,
                                 textStyle = MaterialTheme.typography.titleMedium,
                                 textColor = if (isFavorite) {
                                     MaterialTheme.colorScheme.primary
@@ -2545,13 +2545,13 @@ private fun ExpandableArtistAlbumCard(
                 if (coverArt != null) {
                     AlbumArtworkImage(
                         albumArtPath = coverArt,
-                        size = 46.dp,
+                        size = 56.dp,
                         cornerRadius = 4.dp
                     )
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(56.dp)
                             .clip(RoundedCornerShape(4.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.Center
