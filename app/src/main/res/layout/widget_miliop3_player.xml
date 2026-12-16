@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_obsidian"
+    android:orientation="vertical">
+
+    <!-- Subtle top hairline accent strip -->
+    <ImageView
+        android:id="@+id/widget_accent_bar"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="#FF1C5F7C"
+        android:contentDescription="@null" />
+
+    <!-- Main playback row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="7dp">
+
+        <!-- Album artwork / M3 emblem -->
+        <ImageView
+            android:id="@+id/widget_album_art"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:contentDescription="@string/cd_album_art"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_miliop3_app_icon" />
+
+        <!-- Track metadata (tapping opens app / Now Playing) -->
+        <LinearLayout
+            android:id="@+id/widget_text_area"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_status_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:letterSpacing="0.08"
+                android:maxLines="1"
+                android:text="@string/widget_idle_kicker"
+                android:textColor="#FF4F8DA8"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_track_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_idle_title"
+                android:textColor="#FFF4F6FA"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_track_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_idle_subtitle"
+                android:textColor="#FF94A0B4"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- Transport controls: Previous / Play-Pause / Next -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/widget_btn_prev"
+                android:layout_width="38dp"
+                android:layout_height="44dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/cd_previous"
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_notif_prev"
+                android:tint="#FFD5DCE8" />
+
+            <ImageButton
+                android:id="@+id/widget_btn_play_pause"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/widget_play_button_bg"
+                android:contentDescription="@string/cd_play"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_notif_play"
+                android:tint="#FFF4F6FA" />
+
+            <ImageButton
+                android:id="@+id/widget_btn_next"
+                android:layout_width="38dp"
+                android:layout_height="44dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/cd_next"
+                android:padding="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_notif_next"
+                android:tint="#FFD5DCE8" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Hairline playback progress indicator -->
+    <ProgressBar
+        android:id="@+id/widget_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="2.5dp"
+        android:indeterminate="false"
+        android:max="1000"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_bar" />
+
+</LinearLayout>

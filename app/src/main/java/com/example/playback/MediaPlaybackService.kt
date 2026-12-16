@@ -476,6 +476,13 @@ class MediaPlaybackService : Service() {
         private val _controlCommands = MutableSharedFlow<MediaControlCommand>(extraBufferCapacity = 16)
         val controlCommands: SharedFlow<MediaControlCommand> = _controlCommands.asSharedFlow()
 
+        fun hasCommandCollectors(): Boolean = _controlCommands.subscriptionCount.value > 0
+
+        fun dispatchControlCommand(command: MediaControlCommand): Boolean {
+            if (!hasCommandCollectors()) return false
+            return _controlCommands.tryEmit(command)
+        }
+
         fun startOrUpdate(context: Context, snapshot: MediaSessionSnapshot) {
             currentSnapshot.value = snapshot
             if (!isServiceRunning) {

@@ -42,4 +42,9 @@
     <string name="about_copyright">© Emilio Serrano 2027</string>
     <string name="about_all_rights_reserved">All rights reserved.</string>
     <string name="action_close">Close</string>
+    <string name="widget_label">MilioP3 Player</string>
+    <string name="widget_description">Control local and NAS MP3 playback right from your home screen</string>
+    <string name="widget_idle_kicker">MILIOP3 PLAYER</string>
+    <string name="widget_idle_title">Tap to open library</string>
+    <string name="widget_idle_subtitle">Local &amp; NAS Audio Player</string>
 </resources>

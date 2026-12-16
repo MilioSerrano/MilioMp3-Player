@@ -43,6 +43,7 @@ import com.example.playback.MediaSessionSnapshot
 import java.util.UUID
 import com.example.ui.components.isIronMaidenArtist
 import com.example.ui.theme.DEFAULT_HIGHLIGHT_COLOR_ARGB
+import com.example.widget.MilioP3WidgetProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -401,6 +402,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         observePreferences()
         observeAudioPlayer()
         observeMediaServiceCommands()
+        observeWidgetSync()
         runCatching {
             appContext.contentResolver.registerContentObserver(
                 Settings.System.CONTENT_URI,
@@ -588,6 +590,49 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     MediaControlCommand.SkipPrevious -> skipPrevious()
                     is MediaControlCommand.SeekTo -> seekTo(command.positionMs)
                     MediaControlCommand.Stop -> stopPlayback(fromService = true)
+                }
+            }
+        }
+    }
+
+    private fun observeWidgetSync() {
+        viewModelScope.launch {
+            var lastStaticFingerprint: String? = null
+            var lastProgressBucket = -1
+            _uiState.collect { state ->
+                val track = state.currentTrack
+                val durationMs = if (state.durationMs > 0L) state.durationMs else (track?.durationMs ?: 0L)
+                val progressBucket = if (durationMs > 0L) {
+                    ((state.positionMs.toDouble() / durationMs.toDouble()) * 50.0)
+                        .toInt()
+                        .coerceIn(0, 50)
+                } else {
+                    0
+                }
+                val staticFingerprint = listOf(
+                    track?.id.orEmpty(),
+                    track?.title.orEmpty(),
+                    track?.artist.orEmpty(),
+                    track?.album.orEmpty(),
+                    track?.albumArtPath.orEmpty(),
+                    state.transportState.name,
+                    state.highlightColorArgb.toString()
+                ).joinToString("|")
+
+                if (staticFingerprint != lastStaticFingerprint || progressBucket != lastProgressBucket) {
+                    lastStaticFingerprint = staticFingerprint
+                    lastProgressBucket = progressBucket
+                    MilioP3WidgetProvider.syncFromPlayer(
+                        context = appContext,
+                        title = track?.title,
+                        artist = track?.artist,
+                        album = track?.album,
+                        albumArtPath = track?.albumArtPath,
+                        transportState = state.transportState,
+                        positionMs = state.positionMs,
+                        durationMs = durationMs,
+                        highlightColorArgb = state.highlightColorArgb
+                    )
                 }
             }
         }

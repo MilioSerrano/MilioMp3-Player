@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.os.Build
@@ -65,25 +66,69 @@ import com.example.ui.screens.NowPlayingScreen
 import com.example.ui.screens.QueueScreen
 import com.example.ui.theme.SonoCastTheme
 import com.example.viewmodel.PlayerViewModel
+import com.example.widget.MilioP3WidgetProvider
 
 class MainActivity : ComponentActivity() {
+    private var widgetOpenNowPlayingSignal by mutableStateOf(0)
+    private var widgetAutoTogglePlaySignal by mutableStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleWidgetLaunchIntent(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
         setContent {
-            MilioP3PlayerApp()
+            MilioP3PlayerApp(
+                widgetOpenNowPlayingSignal = widgetOpenNowPlayingSignal,
+                widgetAutoTogglePlaySignal = widgetAutoTogglePlaySignal
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetLaunchIntent(intent)
+    }
+
+    private fun handleWidgetLaunchIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(MilioP3WidgetProvider.EXTRA_WIDGET_OPEN_NOW_PLAYING, false)) {
+            intent.removeExtra(MilioP3WidgetProvider.EXTRA_WIDGET_OPEN_NOW_PLAYING)
+            widgetOpenNowPlayingSignal++
+        }
+        if (intent.getBooleanExtra(MilioP3WidgetProvider.EXTRA_WIDGET_AUTO_TOGGLE_PLAY, false)) {
+            intent.removeExtra(MilioP3WidgetProvider.EXTRA_WIDGET_AUTO_TOGGLE_PLAY)
+            widgetAutoTogglePlaySignal++
         }
     }
 }
 
 @Composable
 private fun MilioP3PlayerApp(
+    widgetOpenNowPlayingSignal: Int = 0,
+    widgetAutoTogglePlaySignal: Int = 0,
     viewModel: PlayerViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var lastHandledOpenSignal by remember { mutableStateOf(0) }
+    var lastHandledPlaySignal by remember { mutableStateOf(0) }
+
+    LaunchedEffect(widgetOpenNowPlayingSignal, uiState.currentTrack) {
+        if (widgetOpenNowPlayingSignal > lastHandledOpenSignal && uiState.currentTrack != null) {
+            lastHandledOpenSignal = widgetOpenNowPlayingSignal
+            viewModel.setNowPlayingExpanded(true)
+        }
+    }
+
+    LaunchedEffect(widgetAutoTogglePlaySignal, uiState.currentTrack) {
+        if (widgetAutoTogglePlaySignal > lastHandledPlaySignal && uiState.currentTrack != null) {
+            lastHandledPlaySignal = widgetAutoTogglePlaySignal
+            viewModel.togglePlayPause()
+        }
+    }
     val isIronMaidenThemeActive = isIronMaidenArtist(uiState.currentTrack?.artist) ||
         isIronMaidenArtist(uiState.selectedArtistFilter)
     val snackbarHostState = remember { SnackbarHostState() }

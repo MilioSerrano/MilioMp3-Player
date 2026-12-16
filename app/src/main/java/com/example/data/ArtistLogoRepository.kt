@@ -83,8 +83,7 @@ class ArtistLogoRepository(private val context: Context) {
     )
 
     /**
-     * Instantly returns any artist logos already cached on disk (works 100% offline),
-     * automatically migrating legacy dark cached logos so black wordmarks appear crisp white.
+     * Instantly returns any artist logos already cached on disk (works 100% offline).
      */
     suspend fun loadCachedLogosInstant(artistNames: Collection<String>): Map<String, String> =
         withContext(Dispatchers.IO) {
@@ -102,7 +101,7 @@ class ArtistLogoRepository(private val context: Context) {
 
     /**
      * Imports local logo.png files discovered inside connected artist folders on the device
-     * (e.g., created by desktop folder-logo scripts), trimming borders and auto-inverting dark logos.
+     * or NAS, trimming transparent padding while preserving original logo colors untouched.
      */
     suspend fun importLocalFolderLogos(
         artistLogoUris: Map<String, Uri>,
@@ -125,7 +124,7 @@ class ArtistLogoRepository(private val context: Context) {
             }.getOrNull() ?: continue
             if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) continue
 
-            val savedPath = decodeTrimAndSavePng(bytes, key, autoInvertDark = true)
+            val savedPath = decodeTrimAndSavePng(bytes, key)
             if (savedPath != null) {
                 clearMissMarker(key)
                 onLogoReady(key, savedPath)
@@ -135,8 +134,8 @@ class ArtistLogoRepository(private val context: Context) {
 
     /**
      * Fetches missing artist logos in parallel from TheAudioDB (transparent HD PNG logos)
-     * with a Wikidata P154 / Wikimedia Commons PNG fallback, automatically inverting dark/black
-     * logos so they remain vivid against the dark UI, and caching them locally for offline use.
+     * with a Wikidata P154 / Wikimedia Commons PNG fallback, preserving original colors
+     * and caching them locally for offline use.
      */
     suspend fun fetchMissingLogosInBackground(
         artistNames: Collection<String>,
@@ -191,7 +190,7 @@ class ArtistLogoRepository(private val context: Context) {
         if (!audioDbUrl.isNullOrBlank()) {
             val bytes = downloadImageBytes(audioDbUrl)
             if (bytes != null) {
-                val saved = decodeTrimAndSavePng(bytes, artistKey, autoInvertDark = true)
+                val saved = decodeTrimAndSavePng(bytes, artistKey)
                 if (saved != null) return saved
             }
         }
@@ -200,7 +199,7 @@ class ArtistLogoRepository(private val context: Context) {
         if (!wikidataLogoUrl.isNullOrBlank()) {
             val bytes = downloadImageBytes(wikidataLogoUrl)
             if (bytes != null) {
-                val saved = decodeTrimAndSavePng(bytes, artistKey, autoInvertDark = true)
+                val saved = decodeTrimAndSavePng(bytes, artistKey)
                 if (saved != null) return saved
             }
         }
@@ -212,7 +211,7 @@ class ArtistLogoRepository(private val context: Context) {
         val legacyFile = File(logoCacheDir, "${stableHash(key)}.png")
         if (!legacyFile.exists() || legacyFile.length() == 0L) return null
         val bytes = runCatching { legacyFile.readBytes() }.getOrNull() ?: return null
-        val savedPath = decodeTrimAndSavePng(bytes, key, autoInvertDark = true)
+        val savedPath = decodeTrimAndSavePng(bytes, key)
         runCatching { legacyFile.delete() }
         return savedPath?.let { File(it) }
     }
@@ -361,8 +360,7 @@ class ArtistLogoRepository(private val context: Context) {
 
     private fun decodeTrimAndSavePng(
         bytes: ByteArray,
-        artistKey: String,
-        autoInvertDark: Boolean
+        artistKey: String
     ): String? {
         return runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -386,7 +384,7 @@ class ArtistLogoRepository(private val context: Context) {
                 decoded.recycle()
             }
 
-            val scaled = if (trimmed.width > maxEdge) {
+            val finalBitmap = if (trimmed.width > maxEdge) {
                 val ratio = maxEdge.toFloat() / trimmed.width.toFloat()
                 val targetHeight = (trimmed.height * ratio).toInt().coerceAtLeast(1)
                 Bitmap.createScaledBitmap(trimmed, maxEdge, targetHeight, true).also {
@@ -394,14 +392,6 @@ class ArtistLogoRepository(private val context: Context) {
                 }
             } else {
                 trimmed
-            }
-
-            val finalBitmap = if (autoInvertDark && isPredominantlyDarkLogo(scaled)) {
-                invertBitmapRgb(scaled).also {
-                    if (it !== scaled) scaled.recycle()
-                }
-            } else {
-                scaled
             }
 
             try {
@@ -412,65 +402,9 @@ class ArtistLogoRepository(private val context: Context) {
         }.getOrNull()
     }
 
-    /**
-     * Detects black or very dark logos (common for band SVGs/PNGs designed for white backgrounds)
-     * so they can be automatically inverted to luminous white/light ink on our dark theme, while
-     * preserving bright, white, or brightly colored logos untouched.
-     */
-    private fun isPredominantlyDarkLogo(bitmap: Bitmap): Boolean {
-        val w = bitmap.width
-        val h = bitmap.height
-        if (w <= 0 || h <= 0) return false
-        val pixels = IntArray(w * h)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-
-        var visibleCount = 0
-        var darkCount = 0
-        var brightCount = 0
-        var luminanceSum = 0.0
-
-        for (px in pixels) {
-            val alpha = (px ushr 24) and 0xFF
-            if (alpha <= 40) continue
-            visibleCount++
-            val r = (px ushr 16) and 0xFF
-            val g = (px ushr 8) and 0xFF
-            val b = px and 0xFF
-            val lum = 0.299 * r + 0.587 * g + 0.114 * b
-            luminanceSum += lum
-            if (lum < 95.0) darkCount++
-            if (lum >= 145.0) brightCount++
-        }
-
-        if (visibleCount == 0) return false
-        val avgLuminance = luminanceSum / visibleCount
-        val darkRatio = darkCount.toDouble() / visibleCount
-        val brightRatio = brightCount.toDouble() / visibleCount
-        return avgLuminance < 105.0 && darkRatio > 0.60 && brightRatio < 0.25
-    }
-
-    private fun invertBitmapRgb(source: Bitmap): Bitmap {
-        val w = source.width
-        val h = source.height
-        val pixels = IntArray(w * h)
-        source.getPixels(pixels, 0, w, 0, 0, w, h)
-        for (i in pixels.indices) {
-            val px = pixels[i]
-            val alpha = px and 0xFF000000.toInt()
-            if (alpha == 0) continue
-            val r = 255 - ((px ushr 16) and 0xFF)
-            val g = 255 - ((px ushr 8) and 0xFF)
-            val b = 255 - (px and 0xFF)
-            pixels[i] = alpha or (r shl 16) or (g shl 8) or b
-        }
-        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
-            setPixels(pixels, 0, w, 0, 0, w, h)
-        }
-    }
-
     private fun saveBitmapReplacingOld(bitmap: Bitmap, artistKey: String): String? {
         deleteAllLogoFilesForKey(artistKey)
-        val outFile = File(logoCacheDir, "v2_${stableHash(artistKey)}_${System.currentTimeMillis()}.png")
+        val outFile = File(logoCacheDir, "v3_${stableHash(artistKey)}_${System.currentTimeMillis()}.png")
         FileOutputStream(outFile).use { fos ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
         }
@@ -478,7 +412,7 @@ class ArtistLogoRepository(private val context: Context) {
     }
 
     private fun findLatestLogoFileForKey(key: String): File? {
-        val prefix = "v2_${stableHash(key)}_"
+        val prefix = "v3_${stableHash(key)}_"
         return logoCacheDir.listFiles()
             ?.filter { it.isFile && it.name.startsWith(prefix) && it.name.endsWith(".png") && it.length() > 0L }
             ?.maxByOrNull { it.lastModified() }
@@ -486,10 +420,11 @@ class ArtistLogoRepository(private val context: Context) {
 
     private fun deleteAllLogoFilesForKey(key: String) {
         val hash = stableHash(key)
-        val prefix = "v2_${hash}_"
+        val v2Prefix = "v2_${hash}_"
+        val v3Prefix = "v3_${hash}_"
         runCatching {
             logoCacheDir.listFiles()?.forEach { file ->
-                if (file.name == "$hash.png" || file.name.startsWith(prefix)) {
+                if (file.name == "$hash.png" || file.name.startsWith(v2Prefix) || file.name.startsWith(v3Prefix)) {
                     file.delete()
                 }
             }
