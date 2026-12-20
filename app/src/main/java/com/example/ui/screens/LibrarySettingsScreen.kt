@@ -843,7 +843,7 @@ fun LibrarySettingsScreen(
             onDismissRequest = { showClearConfirmDialog = false },
             title = { Text("Clear library sources?") },
             text = {
-                Text("This removes all connected folders, NAS repositories, and imported files from MilioP3 Player. Your actual audio files on your device or NAS will not be deleted.")
+                Text("This removes all connected folders, NAS repositories, and imported files from M.P3 Player. Your actual audio files on your device or NAS will not be deleted.")
             },
             confirmButton = {
                 TextButton(

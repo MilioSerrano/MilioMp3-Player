@@ -57,6 +57,7 @@ import com.example.model.TransportState
 import com.example.ui.components.AboutAppDialog
 import com.example.ui.components.MiniPlayerBar
 import com.example.ui.components.NasRepositoryDialog
+import com.example.ui.components.SonosCastDialog
 import com.example.ui.components.isIronMaidenArtist
 import com.example.ui.components.prewarmBlurredBackdrop
 import com.example.ui.components.resolveArtistLogoPath
@@ -137,9 +138,9 @@ private fun MilioP3PlayerApp(
     var showOnboardingNasDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     val backgroundBlurRadius by animateDpAsState(
-        targetValue = if (showAboutDialog) 14.dp else 0.dp,
+        targetValue = if (showAboutDialog || uiState.isSonosSheetVisible) 14.dp else 0.dp,
         animationSpec = tween(durationMillis = 220),
-        label = "about_background_blur"
+        label = "dialog_background_blur"
     )
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
@@ -284,6 +285,7 @@ private fun MilioP3PlayerApp(
                 },
                 onOpenSettings = { viewModel.setSettingsVisible(true) },
                 onOpenAbout = { showAboutDialog = true },
+                onOpenSonosCast = { viewModel.setSonosSheetVisible(true) },
                 onSearchChange = viewModel::updateSearchQuery,
                 onSortOrderChange = viewModel::setSortOrder,
                 onArtistSortOrderChange = viewModel::setArtistSortOrder,
@@ -393,7 +395,8 @@ private fun MilioP3PlayerApp(
                 onExploreAlbum = viewModel::exploreAlbum,
                 onToggleFavoriteTrack = viewModel::toggleFavoriteTrack,
                 onToggleFavoriteArtist = viewModel::toggleFavoriteArtist,
-                onToggleFavoriteAlbum = viewModel::toggleFavoriteAlbum
+                onToggleFavoriteAlbum = viewModel::toggleFavoriteAlbum,
+                onOpenSonosCast = { viewModel.setSonosSheetVisible(true) }
             )
         }
 
@@ -428,6 +431,22 @@ private fun MilioP3PlayerApp(
         if (showAboutDialog) {
             AboutAppDialog(
                 onDismiss = { showAboutDialog = false }
+            )
+        }
+        if (uiState.isSonosSheetVisible) {
+            SonosCastDialog(
+                uiState = uiState,
+                onDismiss = { viewModel.setSonosSheetVisible(false) },
+                onRescan = viewModel::scanSonosSpeakers,
+                onSelectPhoneOutput = viewModel::selectPhoneOutput,
+                onToggleSpeaker = viewModel::toggleSonosSpeakerSelection,
+                onSelectAllSpeakers = viewModel::selectAllSonosSpeakers,
+                onSpeakerVolumeChange = viewModel::setSonosSpeakerVolume,
+                onToggleSpeakerMute = viewModel::toggleSonosSpeakerMute,
+                onSyncOffsetChange = viewModel::setSonosHybridSyncOffsetMs,
+                onResyncHybridNow = viewModel::resyncHybridSonosNow,
+                onAddManualIp = viewModel::addManualSonosIp,
+                onRemoveManualIp = viewModel::removeManualSonosIp
             )
         }
         }

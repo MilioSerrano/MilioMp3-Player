@@ -6,14 +6,6 @@
     android:background="@drawable/widget_bg_obsidian"
     android:orientation="vertical">
 
-    <!-- Subtle top hairline accent strip -->
-    <ImageView
-        android:id="@+id/widget_accent_bar"
-        android:layout_width="match_parent"
-        android:layout_height="2dp"
-        android:background="#FF1C5F7C"
-        android:contentDescription="@null" />
-
     <!-- Main playback row -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -21,16 +13,16 @@
         android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingTop="7dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="7dp">
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="6dp">
 
         <!-- Album artwork / M3 emblem -->
         <ImageView
             android:id="@+id/widget_album_art"
-            android:layout_width="54dp"
-            android:layout_height="54dp"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
             android:contentDescription="@string/cd_album_art"
             android:scaleType="centerCrop"
             android:src="@drawable/ic_miliop3_app_icon" />
@@ -53,7 +45,7 @@
                 android:letterSpacing="0.08"
                 android:maxLines="1"
                 android:text="@string/widget_idle_kicker"
-                android:textColor="#FF4F8DA8"
+                android:textColor="#FF8E9BB0"
                 android:textSize="9.5sp"
                 android:textStyle="bold" />
 
@@ -101,8 +93,8 @@
 
             <ImageButton
                 android:id="@+id/widget_btn_play_pause"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="2dp"
                 android:layout_marginEnd="2dp"
                 android:background="@drawable/widget_play_button_bg"
@@ -125,12 +117,15 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Hairline playback progress indicator -->
+    <!-- Inset hairline playback progress indicator -->
     <ProgressBar
         android:id="@+id/widget_progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="2.5dp"
+        android:layout_height="2dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="6dp"
         android:indeterminate="false"
         android:max="1000"
         android:progress="0"

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "MilioP3 Player"
+rootProject.name = "M.P3 Player"
 
 include(":app")

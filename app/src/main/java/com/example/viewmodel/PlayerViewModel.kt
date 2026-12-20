@@ -40,6 +40,11 @@ import com.example.playback.LocalAudioPlayer
 import com.example.playback.MediaControlCommand
 import com.example.playback.MediaPlaybackService
 import com.example.playback.MediaSessionSnapshot
+import com.example.sonos.HybridSonosBridge
+import com.example.sonos.LocalHttpAudioServer
+import com.example.sonos.SonosGeneration
+import com.example.sonos.SonosSoapClient
+import com.example.sonos.SonosSpeaker
 import java.util.UUID
 import com.example.ui.components.isIronMaidenArtist
 import com.example.ui.theme.DEFAULT_HIGHLIGHT_COLOR_ARGB
@@ -100,6 +105,16 @@ data class PlayerUiState(
     val isPreparingTrack: Boolean = false,
     val volumePercent: Int = 50,
     val isMuted: Boolean = false,
+    // Sonos S1 / S2 & Hybrid Bridge
+    val isSonosSheetVisible: Boolean = false,
+    val sonosSpeakers: List<SonosSpeaker> = emptyList(),
+    val selectedSonosSpeakerIds: Set<String> = emptySet(),
+    val isSonosOutputActive: Boolean = false,
+    val isScanningSonos: Boolean = false,
+    val sonosScanError: String? = null,
+    val sonosManualIps: Set<String> = emptySet(),
+    val sonosHybridSyncOffsetMs: Int = 0,
+    val sonosLastDriftMs: Long = 0L,
     // Transient feedback
     val statusMessage: String? = null
 ) {
@@ -117,6 +132,28 @@ data class PlayerUiState(
 
     val selectedPlaylist: UserPlaylist?
         get() = selectedPlaylistId?.let { id -> playlists.firstOrNull { it.id == id } }
+
+    val selectedSonosSpeakers: List<SonosSpeaker>
+        get() = sonosSpeakers.filter { it.id in selectedSonosSpeakerIds }
+
+    val hasS1AndS2Selected: Boolean
+        get() = selectedSonosSpeakers.any { it.generation == SonosGeneration.S1 } &&
+            selectedSonosSpeakers.any { it.generation == SonosGeneration.S2 }
+
+    val isHybridSonosBridgeActive: Boolean
+        get() = isSonosOutputActive && hasS1AndS2Selected
+
+    val activeSonosSummaryLabel: String?
+        get() {
+            if (!isSonosOutputActive) return null
+            val selected = selectedSonosSpeakers
+            if (selected.isEmpty()) return null
+            return when {
+                isHybridSonosBridgeActive -> "HYBRID S1+S2 · ${selected.size} ROOMS"
+                selected.size == 1 -> "${selected.first().roomName.uppercase()} · ${selected.first().generation.badgeLabel}"
+                else -> "SONOS ${selected.first().generation.badgeLabel} · ${selected.size} ROOMS"
+            }
+        }
 
     fun resolvePlaylistTracks(playlist: UserPlaylist): List<LocalTrack> {
         if (playlist.entries.isEmpty() || tracks.isEmpty()) return emptyList()
@@ -367,6 +404,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val libraryRepository = Mp3LibraryRepository(appContext, nasMusicClient)
     private val artistLogoRepository = ArtistLogoRepository(appContext)
     private val audioPlayer = LocalAudioPlayer(appContext)
+    private val localHttpAudioServer = LocalHttpAudioServer(appContext, nasMusicClient)
+    private val sonosSoapClient = SonosSoapClient(appContext)
+    private val sonosBridge = HybridSonosBridge(sonosSoapClient, localHttpAudioServer)
 
     private val _uiState = MutableStateFlow(
         PlayerUiState(
@@ -380,6 +420,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var libraryLoadJob: Job? = null
     private var logoFetchJob: Job? = null
     private var playTrackJob: Job? = null
+    private var sonosScanJob: Job? = null
+    private var sonosVolumeJob: Job? = null
     private var highlightColorSaveJob: Job? = null
     private var lastLoadedFolders: Set<String>? = null
     private var lastLoadedFiles: Set<String>? = null
@@ -401,6 +443,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     init {
         observePreferences()
         observeAudioPlayer()
+        observeSonosBridge()
         observeMediaServiceCommands()
         observeWidgetSync()
         runCatching {
@@ -413,6 +456,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun refreshDeviceVolumeState() {
+        if (_uiState.value.isSonosOutputActive) return
         val percent = audioPlayer.getDeviceVolumePercent()
         val muted = audioPlayer.isDeviceMuted()
         _uiState.update {
@@ -478,6 +522,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         playlistsVault.writeInternalVault(mergedPlaylists)
                     }
 
+                    sonosBridge.setHybridSyncOffsetMs(stored.sonosHybridSyncOffsetMs)
                     _uiState.update { state ->
                         state.copy(
                             connectedFolderUris = stored.folderUris,
@@ -492,10 +537,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             favoriteTrackIds = fullMergedSnapshot.trackIds,
                             favoriteTrackSignatures = fullMergedSnapshot.trackSignatures,
                             favoritesBackupFileUri = stored.favoritesBackupFileUri,
-                            playlists = mergedPlaylists
+                            playlists = mergedPlaylists,
+                            sonosManualIps = stored.sonosManualIps,
+                            sonosHybridSyncOffsetMs = stored.sonosHybridSyncOffsetMs
                         )
                     }
                 } else {
+                    sonosBridge.setHybridSyncOffsetMs(stored.sonosHybridSyncOffsetMs)
                     _uiState.update { state ->
                         state.copy(
                             connectedFolderUris = stored.folderUris,
@@ -506,7 +554,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             favoriteTrackIds = stored.favoriteTrackIds,
                             favoriteTrackSignatures = stored.favoriteTrackSignatures,
                             favoritesBackupFileUri = stored.favoritesBackupFileUri,
-                            playlists = stored.playlists
+                            playlists = stored.playlists,
+                            sonosManualIps = stored.sonosManualIps,
+                            sonosHybridSyncOffsetMs = stored.sonosHybridSyncOffsetMs
                         )
                     }
                 }
@@ -526,6 +576,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun observeAudioPlayer() {
         viewModelScope.launch {
             audioPlayer.transportState.collect { transport ->
+                if (_uiState.value.isSonosOutputActive) return@collect
                 _uiState.update { state ->
                     state.copy(
                         transportState = transport,
@@ -543,12 +594,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             audioPlayer.positionMs.collect { pos ->
+                if (_uiState.value.isSonosOutputActive) return@collect
                 _uiState.update { it.copy(positionMs = pos) }
             }
         }
 
         viewModelScope.launch {
             audioPlayer.durationMs.collect { dur ->
+                if (_uiState.value.isSonosOutputActive) return@collect
                 if (dur > 0L) {
                     _uiState.update { it.copy(durationMs = dur) }
                     syncRunningMediaNotification()
@@ -558,12 +611,48 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             audioPlayer.trackCompleted.collect {
+                if (_uiState.value.isSonosOutputActive) return@collect
                 handleTrackCompleted()
             }
         }
 
         viewModelScope.launch {
             audioPlayer.playbackErrors.collect { errorMsg ->
+                if (_uiState.value.isSonosOutputActive) return@collect
+                postMessage(errorMsg)
+            }
+        }
+    }
+
+    private fun observeSonosBridge() {
+        viewModelScope.launch {
+            sonosBridge.snapshot.collect { snap ->
+                if (!_uiState.value.isSonosOutputActive) return@collect
+                _uiState.update { state ->
+                    state.copy(
+                        transportState = snap.transportState,
+                        isPreparingTrack = snap.transportState == TransportState.TRANSITIONING,
+                        positionMs = snap.positionMs,
+                        durationMs = if (snap.durationMs > 0L) snap.durationMs else state.durationMs,
+                        volumePercent = snap.masterVolumePercent,
+                        isMuted = snap.isMuted,
+                        sonosLastDriftMs = snap.lastDriftMs
+                    )
+                }
+                syncRunningMediaNotification()
+            }
+        }
+
+        viewModelScope.launch {
+            sonosBridge.trackCompleted.collect {
+                if (_uiState.value.isSonosOutputActive) {
+                    handleTrackCompleted()
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            sonosBridge.bridgeErrors.collect { errorMsg ->
                 postMessage(errorMsg)
             }
         }
@@ -1858,16 +1947,57 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         persistPlaybackModes()
     }
 
-    private fun startPlayingCurrentQueueTrack() {
-        val track = _uiState.value.currentTrack ?: return
+    private fun startPlayingCurrentQueueTrack(startPositionMs: Long = 0L) {
+        val stateBefore = _uiState.value
+        val track = stateBefore.currentTrack ?: return
         playTrackJob?.cancel()
         playTrackJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isPreparingTrack = true,
-                    positionMs = 0L,
+                    positionMs = startPositionMs.coerceAtLeast(0L),
                     durationMs = track.durationMs
                 )
+            }
+
+            val currentState = _uiState.value
+            if (currentState.isSonosOutputActive) {
+                val selectedSpeakers = currentState.selectedSonosSpeakers
+                if (selectedSpeakers.isEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            isSonosOutputActive = false,
+                            isPreparingTrack = false
+                        )
+                    }
+                    refreshDeviceVolumeState()
+                } else {
+                    stopPositionPolling()
+                    audioPlayer.stop()
+                    buildCurrentMediaSnapshot(
+                        overrideTrack = track,
+                        overrideTransport = TransportState.TRANSITIONING
+                    )?.let { snapshot ->
+                        MediaPlaybackService.startOrUpdate(appContext, snapshot)
+                    }
+
+                    val started = sonosBridge.playTrack(
+                        track = track,
+                        selectedSpeakers = selectedSpeakers,
+                        startPositionMs = startPositionMs
+                    )
+                    if (!started) {
+                        _uiState.update {
+                            it.copy(
+                                isPreparingTrack = false,
+                                transportState = TransportState.STOPPED
+                            )
+                        }
+                        return@launch
+                    }
+                    enrichPlayingTrackMetadata(track)
+                    return@launch
+                }
             }
 
             if (NasMusicClient.isNasUri(track.uri)) {
@@ -1890,6 +2020,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             } else {
                 audioPlayer.playUri(track.uri, fallbackDurationMs = track.durationMs)
             }
+            if (startPositionMs >= 2000L) {
+                delay(450L)
+                audioPlayer.seekTo(startPositionMs)
+            }
             buildCurrentMediaSnapshot(
                 overrideTrack = track,
                 overrideTransport = TransportState.TRANSITIONING
@@ -1897,30 +2031,58 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 MediaPlaybackService.startOrUpdate(appContext, snapshot)
             }
 
-            val readyTrack = libraryRepository.extractAlbumArtAndDurationOnDemand(track)
-            if (readyTrack != track) {
-                _uiState.update { state ->
-                    val updatedTracks = libraryRepository.propagateSharedAlbumArtwork(
-                        state.tracks.map { if (it.id == readyTrack.id) readyTrack else it }
-                    )
-                    val byId = updatedTracks.associateBy { it.id }
-                    unshuffledQueue = unshuffledQueue.map {
-                        byId[it.id] ?: if (it.id == readyTrack.id) readyTrack else it
-                    }
-                    state.copy(
-                        tracks = updatedTracks,
-                        queue = state.queue.map { byId[it.id] ?: if (it.id == readyTrack.id) readyTrack else it },
-                        durationMs = if (state.durationMs > 0L) state.durationMs else readyTrack.durationMs
-                    )
+            enrichPlayingTrackMetadata(track)
+        }
+    }
+
+    private suspend fun enrichPlayingTrackMetadata(track: LocalTrack) {
+        val readyTrack = libraryRepository.extractAlbumArtAndDurationOnDemand(track)
+        if (readyTrack != track) {
+            _uiState.update { state ->
+                val updatedTracks = libraryRepository.propagateSharedAlbumArtwork(
+                    state.tracks.map { if (it.id == readyTrack.id) readyTrack else it }
+                )
+                val byId = updatedTracks.associateBy { it.id }
+                unshuffledQueue = unshuffledQueue.map {
+                    byId[it.id] ?: if (it.id == readyTrack.id) readyTrack else it
                 }
-                syncRunningMediaNotification()
+                state.copy(
+                    tracks = updatedTracks,
+                    queue = state.queue.map { byId[it.id] ?: if (it.id == readyTrack.id) readyTrack else it },
+                    durationMs = if (state.durationMs > 0L) state.durationMs else readyTrack.durationMs
+                )
             }
+            syncRunningMediaNotification()
         }
     }
 
     fun togglePlayPause() {
         val state = _uiState.value
         val track = state.currentTrack ?: return
+        if (state.isSonosOutputActive) {
+            when (state.transportState) {
+                TransportState.PLAYING -> pausePlayback()
+                TransportState.PAUSED_PLAYBACK -> {
+                    if (sonosBridge.hasLoadedMedia()) {
+                        viewModelScope.launch {
+                            sonosBridge.resume()
+                            buildCurrentMediaSnapshot(
+                                overrideTrack = track,
+                                overrideTransport = TransportState.PLAYING
+                            )?.let { MediaPlaybackService.startOrUpdate(appContext, it) }
+                        }
+                    } else {
+                        startPlayingCurrentQueueTrack(startPositionMs = state.positionMs)
+                    }
+                }
+                TransportState.STOPPED, TransportState.UNKNOWN -> {
+                    startPlayingCurrentQueueTrack()
+                }
+                TransportState.TRANSITIONING -> Unit
+            }
+            return
+        }
+
         when (state.transportState) {
             TransportState.PLAYING -> pausePlayback()
             TransportState.PAUSED_PLAYBACK -> {
@@ -1942,14 +2104,30 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun pausePlayback() {
-        audioPlayer.pause()
-        syncRunningMediaNotification()
+        if (_uiState.value.isSonosOutputActive) {
+            viewModelScope.launch {
+                sonosBridge.pause()
+                syncRunningMediaNotification()
+            }
+        } else {
+            audioPlayer.pause()
+            syncRunningMediaNotification()
+        }
     }
 
     fun seekTo(positionMs: Long) {
-        audioPlayer.seekTo(positionMs)
-        _uiState.update { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
-        syncRunningMediaNotification()
+        val clamped = positionMs.coerceAtLeast(0L)
+        if (_uiState.value.isSonosOutputActive) {
+            _uiState.update { it.copy(positionMs = clamped) }
+            viewModelScope.launch {
+                sonosBridge.seekTo(clamped)
+                syncRunningMediaNotification()
+            }
+        } else {
+            audioPlayer.seekTo(clamped)
+            _uiState.update { it.copy(positionMs = clamped) }
+            syncRunningMediaNotification()
+        }
     }
 
     fun skipNext(autoAdvance: Boolean = false) {
@@ -1997,7 +2175,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val queue = state.queue
         if (queue.isEmpty()) return
 
-        if (state.positionMs > 3000L && audioPlayer.hasLoadedMedia()) {
+        val hasMedia = if (state.isSonosOutputActive) {
+            sonosBridge.hasLoadedMedia()
+        } else {
+            audioPlayer.hasLoadedMedia()
+        }
+        if (state.positionMs > 3000L && hasMedia) {
             seekTo(0L)
             return
         }
@@ -2026,6 +2209,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         playTrackJob?.cancel()
         stopPositionPolling()
         audioPlayer.stop()
+        if (_uiState.value.isSonosOutputActive) {
+            viewModelScope.launch { sonosBridge.stop() }
+        }
         _uiState.update {
             it.copy(
                 transportState = TransportState.STOPPED,
@@ -2039,7 +2225,33 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setDeviceVolume(percent: Int) {
-        val actual = audioPlayer.setDeviceVolumePercent(percent)
+        val clamped = percent.coerceIn(0, 100)
+        if (_uiState.value.isSonosOutputActive) {
+            _uiState.update { state ->
+                val selectedIds = state.selectedSonosSpeakerIds
+                state.copy(
+                    volumePercent = clamped,
+                    isMuted = clamped == 0,
+                    sonosSpeakers = state.sonosSpeakers.map { sp ->
+                        if (sp.id in selectedIds) sp.copy(volumePercent = clamped, isMuted = clamped == 0) else sp
+                    }
+                )
+            }
+            sonosVolumeJob?.cancel()
+            sonosVolumeJob = viewModelScope.launch {
+                delay(60L)
+                val updated = sonosBridge.setMasterVolume(clamped)
+                if (updated.isNotEmpty()) {
+                    val byId = updated.associateBy { it.id }
+                    _uiState.update { state ->
+                        state.copy(sonosSpeakers = state.sonosSpeakers.map { byId[it.id] ?: it })
+                    }
+                }
+            }
+            return
+        }
+
+        val actual = audioPlayer.setDeviceVolumePercent(clamped)
         _uiState.update {
             it.copy(
                 volumePercent = actual,
@@ -2049,12 +2261,261 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleDeviceMute() {
+        if (_uiState.value.isSonosOutputActive) {
+            viewModelScope.launch {
+                val updated = sonosBridge.toggleMasterMute()
+                if (updated.isNotEmpty()) {
+                    val byId = updated.associateBy { it.id }
+                    _uiState.update { state ->
+                        state.copy(
+                            isMuted = updated.all { it.isMuted },
+                            sonosSpeakers = state.sonosSpeakers.map { byId[it.id] ?: it }
+                        )
+                    }
+                }
+            }
+            return
+        }
+
         val (vol, muted) = audioPlayer.toggleDeviceMute()
         _uiState.update {
             it.copy(
                 volumePercent = vol,
                 isMuted = muted
             )
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Sonos S1 / S2 Discovery & Hybrid Cross-Generation Bridge Controls
+    // -------------------------------------------------------------------------
+
+    fun setSonosSheetVisible(visible: Boolean) {
+        _uiState.update { it.copy(isSonosSheetVisible = visible) }
+        if (visible && !_uiState.value.isScanningSonos && _uiState.value.sonosSpeakers.isEmpty()) {
+            scanSonosSpeakers()
+        }
+    }
+
+    fun scanSonosSpeakers() {
+        sonosScanJob?.cancel()
+        sonosScanJob = viewModelScope.launch {
+            _uiState.update { it.copy(isScanningSonos = true, sonosScanError = null) }
+            val lanIp = localHttpAudioServer.resolveDeviceLanIpv4()
+            val discovered = sonosSoapClient.discoverSpeakers(
+                manualIps = _uiState.value.sonosManualIps
+            )
+            _uiState.update { state ->
+                val discoveredIds = discovered.map { it.id }.toSet()
+                val keptSelection = state.selectedSonosSpeakerIds.filter { it in discoveredIds }.toSet()
+                val errorText = when {
+                    discovered.isEmpty() && lanIp == null ->
+                        "Not connected to Wi-Fi. Connect to your home Wi-Fi to discover Sonos S1 & S2 speakers."
+                    discovered.isEmpty() ->
+                        "No Sonos S1 or S2 speakers responded on $lanIp. Verify Wi-Fi or add a speaker IP manually."
+                    else -> null
+                }
+                state.copy(
+                    sonosSpeakers = discovered,
+                    selectedSonosSpeakerIds = keptSelection,
+                    isSonosOutputActive = state.isSonosOutputActive && keptSelection.isNotEmpty(),
+                    isScanningSonos = false,
+                    sonosScanError = errorText
+                )
+            }
+        }
+    }
+
+    fun addManualSonosIp(rawIp: String) {
+        val cleanIp = rawIp.trim()
+            .removePrefix("http://")
+            .removePrefix("https://")
+            .substringBefore(':')
+            .substringBefore('/')
+        if (cleanIp.isBlank()) {
+            postMessage("Enter a valid Sonos speaker IP address (e.g. 192.168.1.50)")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isScanningSonos = true, sonosScanError = null) }
+            val speaker = sonosSoapClient.probeSpeakerByIp(cleanIp, isManual = true)
+            if (speaker == null) {
+                _uiState.update {
+                    it.copy(
+                        isScanningSonos = false,
+                        sonosScanError = "No Sonos speaker responded at $cleanIp:1400."
+                    )
+                }
+                return@launch
+            }
+            preferences.addSonosManualIp(cleanIp)
+            _uiState.update { state ->
+                val updatedList = (state.sonosSpeakers.filterNot { it.id == speaker.id } + speaker)
+                    .sortedWith(compareBy<SonosSpeaker> { it.roomName.lowercase() }.thenBy { it.generation.ordinal })
+                state.copy(
+                    sonosSpeakers = updatedList,
+                    isScanningSonos = false,
+                    sonosScanError = null
+                )
+            }
+            postMessage("Found ${speaker.roomName} (${speaker.generation.badgeLabel})")
+        }
+    }
+
+    fun removeManualSonosIp(ip: String) {
+        viewModelScope.launch {
+            preferences.removeSonosManualIp(ip)
+            scanSonosSpeakers()
+        }
+    }
+
+    fun selectPhoneOutput() {
+        val state = _uiState.value
+        if (!state.isSonosOutputActive) return
+        val wasPlaying = state.transportState == TransportState.PLAYING ||
+            state.transportState == TransportState.TRANSITIONING
+        val resumePos = state.positionMs
+
+        viewModelScope.launch {
+            sonosBridge.stop()
+            _uiState.update {
+                it.copy(
+                    isSonosOutputActive = false,
+                    sonosLastDriftMs = 0L
+                )
+            }
+            refreshDeviceVolumeState()
+            if (wasPlaying && state.currentTrack != null) {
+                startPlayingCurrentQueueTrack(startPositionMs = resumePos)
+            }
+            postMessage("Switched output to This Device")
+        }
+    }
+
+    fun toggleSonosSpeakerSelection(speakerId: String) {
+        val prevState = _uiState.value
+        val nextIds = if (speakerId in prevState.selectedSonosSpeakerIds) {
+            prevState.selectedSonosSpeakerIds - speakerId
+        } else {
+            prevState.selectedSonosSpeakerIds + speakerId
+        }
+        applySonosSpeakerSelection(nextIds)
+    }
+
+    fun selectAllSonosSpeakers() {
+        val allIds = _uiState.value.sonosSpeakers.map { it.id }.toSet()
+        if (allIds.isEmpty()) return
+        applySonosSpeakerSelection(allIds)
+    }
+
+    private fun applySonosSpeakerSelection(nextIds: Set<String>) {
+        val prevState = _uiState.value
+        if (nextIds.isEmpty()) {
+            _uiState.update { it.copy(selectedSonosSpeakerIds = emptySet()) }
+            if (prevState.isSonosOutputActive) {
+                selectPhoneOutput()
+            }
+            return
+        }
+
+        val nextSpeakers = prevState.sonosSpeakers.filter { it.id in nextIds }
+        if (nextSpeakers.isEmpty()) return
+
+        val prevSpeakers = prevState.selectedSonosSpeakers
+        val prevHadS1 = prevSpeakers.any { it.generation == SonosGeneration.S1 }
+        val prevHadS2 = prevSpeakers.any { it.generation == SonosGeneration.S2 }
+        val nextHasS1 = nextSpeakers.any { it.generation == SonosGeneration.S1 }
+        val nextHasS2 = nextSpeakers.any { it.generation == SonosGeneration.S2 }
+        val addedNewGeneration = (nextHasS1 && !prevHadS1) || (nextHasS2 && !prevHadS2)
+
+        val wasActiveOnSonos = prevState.isSonosOutputActive
+        val wasPlaying = prevState.transportState == TransportState.PLAYING ||
+            prevState.transportState == TransportState.TRANSITIONING
+        val handoffPositionMs = prevState.positionMs
+        val avgVol = nextSpeakers.map { it.volumePercent }.average().toInt().coerceIn(0, 100)
+
+        _uiState.update {
+            it.copy(
+                selectedSonosSpeakerIds = nextIds,
+                isSonosOutputActive = true,
+                volumePercent = avgVol,
+                isMuted = nextSpeakers.all { sp -> sp.isMuted }
+            )
+        }
+
+        viewModelScope.launch {
+            if (!wasActiveOnSonos) {
+                stopPositionPolling()
+                audioPlayer.stop()
+            }
+
+            sonosBridge.configureGroup(nextSpeakers)
+
+            if (prevState.currentTrack != null && (wasPlaying || !wasActiveOnSonos || addedNewGeneration)) {
+                if (wasPlaying || (addedNewGeneration && prevState.transportState == TransportState.PLAYING)) {
+                    startPlayingCurrentQueueTrack(startPositionMs = handoffPositionMs)
+                }
+            }
+
+            if (nextHasS1 && nextHasS2 && (!prevHadS1 || !prevHadS2 || !wasActiveOnSonos)) {
+                postMessage("Hybrid S1 + S2 Bridge active (${nextSpeakers.size} rooms)")
+            }
+        }
+    }
+
+    fun setSonosSpeakerVolume(speakerId: String, percent: Int) {
+        val clamped = percent.coerceIn(0, 100)
+        val target = _uiState.value.sonosSpeakers.firstOrNull { it.id == speakerId } ?: return
+        _uiState.update { state ->
+            val updatedList = state.sonosSpeakers.map {
+                if (it.id == speakerId) it.copy(volumePercent = clamped) else it
+            }
+            val selected = updatedList.filter { it.id in state.selectedSonosSpeakerIds }
+            val avg = if (selected.isNotEmpty()) selected.map { it.volumePercent }.average().toInt() else state.volumePercent
+            state.copy(
+                sonosSpeakers = updatedList,
+                volumePercent = if (state.isSonosOutputActive) avg else state.volumePercent
+            )
+        }
+        viewModelScope.launch {
+            sonosBridge.setSpeakerVolume(target, clamped)
+        }
+    }
+
+    fun toggleSonosSpeakerMute(speakerId: String) {
+        val target = _uiState.value.sonosSpeakers.firstOrNull { it.id == speakerId } ?: return
+        viewModelScope.launch {
+            val updated = sonosBridge.toggleSpeakerMute(target)
+            _uiState.update { state ->
+                val updatedList = state.sonosSpeakers.map { if (it.id == speakerId) updated else it }
+                val selected = updatedList.filter { it.id in state.selectedSonosSpeakerIds }
+                state.copy(
+                    sonosSpeakers = updatedList,
+                    isMuted = if (state.isSonosOutputActive && selected.isNotEmpty()) {
+                        selected.all { it.isMuted }
+                    } else {
+                        state.isMuted
+                    }
+                )
+            }
+        }
+    }
+
+    fun setSonosHybridSyncOffsetMs(offsetMs: Int) {
+        val clamped = offsetMs.coerceIn(-500, 500)
+        sonosBridge.setHybridSyncOffsetMs(clamped)
+        _uiState.update { it.copy(sonosHybridSyncOffsetMs = clamped) }
+        viewModelScope.launch {
+            preferences.saveSonosHybridSyncOffsetMs(clamped)
+        }
+    }
+
+    fun resyncHybridSonosNow() {
+        viewModelScope.launch {
+            val ok = sonosBridge.resyncHybridNow()
+            if (ok) {
+                postMessage("Re-synced Sonos S1 and S2 playback")
+            }
         }
     }
 
@@ -2092,7 +2553,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         super.onCleared()
         stopPositionPolling()
+        sonosScanJob?.cancel()
+        sonosVolumeJob?.cancel()
         runCatching { appContext.contentResolver.unregisterContentObserver(volumeObserver) }
+        sonosBridge.release()
         audioPlayer.release()
         MediaPlaybackService.stop(appContext)
     }

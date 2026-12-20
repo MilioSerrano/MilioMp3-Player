@@ -208,7 +208,6 @@ class MilioP3WidgetProvider : AppWidgetProvider() {
 
             val accentColor = state.highlightColorArgb
             val labelAccentColor = liftAccentForLegibility(accentColor)
-            views.setInt(R.id.widget_accent_bar, "setBackgroundColor", accentColor)
             views.setTextColor(R.id.widget_status_label, labelAccentColor)
 
             if (state.hasTrack) {

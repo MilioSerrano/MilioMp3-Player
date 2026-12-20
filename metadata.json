@@ -1,5 +1,5 @@
 {
-  "name": "MilioP3 Player",
+  "name": "M.P3 Player",
   "description": "A sleek offline MP3 and local audio media player with automatic album artwork, fast ID3 tagging, queue controls, and lock-screen playback.",
   "requestFramePermissions": [],
   "majorCapabilities": [

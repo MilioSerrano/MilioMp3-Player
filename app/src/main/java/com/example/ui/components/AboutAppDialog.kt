@@ -215,8 +215,8 @@ fun AboutAppDialog(
                         contentDescription = stringResource(R.string.app_name),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .fillMaxWidth(0.82f)
-                            .height(30.dp)
+                            .fillMaxWidth(0.94f)
+                            .height(54.dp)
                     )
 
                     Text(

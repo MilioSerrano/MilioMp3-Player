@@ -36,7 +36,9 @@ data class StoredAppPreferences(
     val favoriteTrackIds: Set<String> = emptySet(),
     val favoriteTrackSignatures: Set<String> = emptySet(),
     val favoritesBackupFileUri: String? = null,
-    val playlists: List<UserPlaylist> = emptyList()
+    val playlists: List<UserPlaylist> = emptyList(),
+    val sonosManualIps: Set<String> = emptySet(),
+    val sonosHybridSyncOffsetMs: Int = 0
 )
 
 class LibraryPreferences(private val context: Context) {
@@ -57,6 +59,8 @@ class LibraryPreferences(private val context: Context) {
         val FAVORITE_TRACK_SIGNATURES = stringSetPreferencesKey("favorite_track_signatures")
         val FAVORITES_BACKUP_FILE_URI = stringPreferencesKey("favorites_backup_file_uri")
         val PLAYLISTS_JSON = stringPreferencesKey("user_playlists_json")
+        val SONOS_MANUAL_IPS = stringSetPreferencesKey("sonos_manual_speaker_ips")
+        val SONOS_HYBRID_SYNC_OFFSET_MS = intPreferencesKey("sonos_hybrid_sync_offset_ms")
     }
 
     val preferencesFlow: Flow<StoredAppPreferences> = context.sonocastDataStore.data.map { prefs: Preferences ->
@@ -90,7 +94,9 @@ class LibraryPreferences(private val context: Context) {
             favoriteTrackIds = prefs[Keys.FAVORITE_TRACK_IDS] ?: emptySet(),
             favoriteTrackSignatures = prefs[Keys.FAVORITE_TRACK_SIGNATURES] ?: emptySet(),
             favoritesBackupFileUri = prefs[Keys.FAVORITES_BACKUP_FILE_URI]?.takeIf { it.isNotBlank() },
-            playlists = parsedPlaylists
+            playlists = parsedPlaylists,
+            sonosManualIps = prefs[Keys.SONOS_MANUAL_IPS] ?: emptySet(),
+            sonosHybridSyncOffsetMs = (prefs[Keys.SONOS_HYBRID_SYNC_OFFSET_MS] ?: 0).coerceIn(-500, 500)
         )
     }
 
@@ -190,6 +196,28 @@ class LibraryPreferences(private val context: Context) {
     suspend fun savePlaylists(playlists: List<UserPlaylist>) {
         context.sonocastDataStore.edit { prefs ->
             prefs[Keys.PLAYLISTS_JSON] = PlaylistsSerializer.toJson(playlists)
+        }
+    }
+
+    suspend fun addSonosManualIp(ip: String) {
+        val clean = ip.trim()
+        if (clean.isEmpty()) return
+        context.sonocastDataStore.edit { prefs ->
+            val current = prefs[Keys.SONOS_MANUAL_IPS] ?: emptySet()
+            prefs[Keys.SONOS_MANUAL_IPS] = current + clean
+        }
+    }
+
+    suspend fun removeSonosManualIp(ip: String) {
+        context.sonocastDataStore.edit { prefs ->
+            val current = prefs[Keys.SONOS_MANUAL_IPS] ?: emptySet()
+            prefs[Keys.SONOS_MANUAL_IPS] = current - ip.trim()
+        }
+    }
+
+    suspend fun saveSonosHybridSyncOffsetMs(offsetMs: Int) {
+        context.sonocastDataStore.edit { prefs ->
+            prefs[Keys.SONOS_HYBRID_SYNC_OFFSET_MS] = offsetMs.coerceIn(-500, 500)
         }
     }
 

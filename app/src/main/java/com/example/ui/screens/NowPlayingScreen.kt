@@ -41,6 +41,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.sharp.QueueMusic
 import androidx.compose.material.icons.automirrored.sharp.VolumeOff
 import androidx.compose.material.icons.automirrored.sharp.VolumeUp
+import androidx.compose.material.icons.sharp.Cast
+import androidx.compose.material.icons.sharp.CastConnected
 import androidx.compose.material.icons.sharp.Close
 import androidx.compose.material.icons.sharp.DeleteSweep
 import androidx.compose.material.icons.sharp.KeyboardArrowDown
@@ -137,6 +139,7 @@ fun NowPlayingScreen(
     onToggleFavoriteTrack: (String) -> Unit,
     onToggleFavoriteArtist: (String) -> Unit,
     onToggleFavoriteAlbum: (String) -> Unit,
+    onOpenSonosCast: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onCollapse)
@@ -361,7 +364,7 @@ fun NowPlayingScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .align(Alignment.Center)
-                                    .padding(start = 42.dp, end = 42.dp, top = 2.dp, bottom = 4.dp)
+                                    .padding(start = 48.dp, end = 48.dp, top = 2.dp, bottom = 4.dp)
                                     .clip(RoundedCornerShape(3.dp))
                                     .combinedClickable(
                                         onClick = { onExploreArtist(track.artist) },
@@ -382,6 +385,29 @@ fun NowPlayingScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
+                        }
+
+                        IconButton(
+                            onClick = onOpenSonosCast,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .minimumInteractiveComponentSize()
+                                .testTag("now_playing_sonos_cast_button")
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.isSonosOutputActive) {
+                                    Icons.Sharp.CastConnected
+                                } else {
+                                    Icons.Sharp.Cast
+                                },
+                                contentDescription = stringResource(R.string.cd_sonos_cast),
+                                tint = if (uiState.isSonosOutputActive) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                     }
 
@@ -763,9 +789,41 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // Device Media Volume Controls (transparent, floating over backdrop)
+                    // Subtle Active Sonos / Hybrid S1+S2 Output Pill
+                    uiState.activeSonosSummaryLabel?.let { outputLabel ->
+                        Surface(
+                            onClick = onOpenSonosCast,
+                            shape = RoundedCornerShape(3.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .padding(bottom = 8.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("now_playing_sonos_status_pill")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Sharp.CastConnected,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = outputLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    // Device / Sonos Master Volume Controls (transparent, floating over backdrop)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

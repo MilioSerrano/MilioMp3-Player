@@ -110,7 +110,7 @@ class MediaPlaybackService : Service() {
             ACTION_START_SESSION, null -> {
                 acquireWakeLock()
                 val snapshot = currentSnapshot.value ?: MediaSessionSnapshot(
-                    title = "MilioP3 Player",
+                    title = "M.P3 Player",
                     artist = "Local Library",
                     album = "",
                     albumArtPath = null,

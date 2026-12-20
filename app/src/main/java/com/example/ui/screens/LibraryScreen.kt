@@ -51,6 +51,8 @@ import androidx.compose.material.icons.automirrored.sharp.Sort
 import androidx.compose.material.icons.sharp.Add
 import androidx.compose.material.icons.sharp.Album
 import androidx.compose.material.icons.sharp.AudioFile
+import androidx.compose.material.icons.sharp.Cast
+import androidx.compose.material.icons.sharp.CastConnected
 import androidx.compose.material.icons.sharp.Close
 import androidx.compose.material.icons.sharp.Dns
 import androidx.compose.material.icons.sharp.FolderOpen
@@ -145,6 +147,7 @@ fun LibraryScreen(
     onImportFiles: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenSonosCast: () -> Unit,
     onSearchChange: (String) -> Unit,
     onSortOrderChange: (LibrarySortOrder) -> Unit,
     onArtistSortOrderChange: (ArtistSortOrder) -> Unit,
@@ -228,7 +231,7 @@ fun LibraryScreen(
         uiState.enrichmentCompleted < uiState.enrichmentTotal
     val isSyncingInLogo = showDiscoverySync || showTagSync
     val logoHeight by animateDpAsState(
-        targetValue = if (isSyncingInLogo) 21.dp else 34.dp,
+        targetValue = if (isSyncingInLogo) 26.dp else 42.dp,
         animationSpec = tween(durationMillis = 200),
         label = "top_logo_height"
     )
@@ -431,7 +434,7 @@ fun LibraryScreen(
                             IconButton(
                                 onClick = { isSearchExpanded = true },
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .minimumInteractiveComponentSize()
                                     .testTag("open_search_button")
                             ) {
                                 Icon(
@@ -444,9 +447,31 @@ fun LibraryScreen(
                         }
 
                         IconButton(
+                            onClick = onOpenSonosCast,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("open_sonos_cast_button")
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.isSonosOutputActive) {
+                                    Icons.Sharp.CastConnected
+                                } else {
+                                    Icons.Sharp.Cast
+                                },
+                                contentDescription = stringResource(R.string.cd_sonos_cast),
+                                tint = if (uiState.isSonosOutputActive) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+
+                        IconButton(
                             onClick = onOpenSettings,
                             modifier = Modifier
-                                .size(40.dp)
+                                .minimumInteractiveComponentSize()
                                 .testTag("open_settings_button")
                         ) {
                             Icon(
@@ -2128,7 +2153,7 @@ private fun EmptyLibraryOnboarding(
                     SignalStepRow(
                         number = "01",
                         title = "Choose your music folder",
-                        subtitle = "Point MilioP3 Player to your local MP3, FLAC, M4A, or WAV files."
+                        subtitle = "Point M.P3 Player to your local MP3, FLAC, M4A, or WAV files."
                     )
                     SignalStepRow(
                         number = "02",

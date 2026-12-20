@@ -1540,7 +1540,7 @@ fun DeletePlaylistConfirmDialog(
         onDismiss = onDismiss,
         content = {
             Text(
-                text = "This removes the playlist from MilioP3 Player. Your MP3 files will not be deleted.",
+                text = "This removes the playlist from M.P3 Player. Your MP3 files will not be deleted.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

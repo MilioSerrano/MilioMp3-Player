@@ -1,9 +1,9 @@
 <resources>
-    <string name="app_name">MilioP3 Player</string>
+    <string name="app_name">M.P3 Player</string>
     <string name="action_connect_folder">Connect Folder</string>
     <string name="action_import_files">Import MP3s</string>
     <string name="action_connect_nas">Connect Synology NAS</string>
-    <string name="notification_channel_name">MilioP3 Player Playback</string>
+    <string name="notification_channel_name">M.P3 Player Playback</string>
     <string name="notification_channel_desc">Playback controls for your local MP3 music library</string>
     <string name="cd_album_art">Album artwork</string>
     <string name="cd_play">Play</string>
@@ -37,14 +37,25 @@
     <string name="cd_delete_playlist">Delete playlist</string>
     <string name="cd_add_to_playlist">Add to playlist</string>
     <string name="cd_remove_from_playlist">Remove from playlist</string>
-    <string name="cd_about_app">About MilioP3 Player</string>
+    <string name="cd_about_app">About M.P3 Player</string>
     <string name="about_kicker">LOCAL &amp; NAS AUDIO PLAYER</string>
     <string name="about_copyright">© Emilio Serrano 2027</string>
     <string name="about_all_rights_reserved">All rights reserved.</string>
     <string name="action_close">Close</string>
-    <string name="widget_label">MilioP3 Player</string>
+    <string name="widget_label">M.P3 Player</string>
     <string name="widget_description">Control local and NAS MP3 playback right from your home screen</string>
-    <string name="widget_idle_kicker">MILIOP3 PLAYER</string>
+    <string name="widget_idle_kicker">M.P3 PLAYER</string>
     <string name="widget_idle_title">Tap to open library</string>
     <string name="widget_idle_subtitle">Local &amp; NAS Audio Player</string>
+    <string name="cd_sonos_cast">Sonos speakers and output</string>
+    <string name="cd_sonos_rescan">Scan for Sonos speakers</string>
+    <string name="cd_sonos_add_ip">Add Sonos speaker by IP address</string>
+    <string name="sonos_dialog_kicker">SONOS HYBRID AUDIO BRIDGE</string>
+    <string name="sonos_dialog_title">Playback Output</string>
+    <string name="sonos_this_device">This Device</string>
+    <string name="sonos_speakers_label">Sonos Speakers</string>
+    <string name="sonos_hybrid_active">HYBRID S1 + S2 BRIDGE ACTIVE</string>
+    <string name="sonos_sync_offset_label">S1 ↔ S2 Sync Offset</string>
+    <string name="sonos_no_speakers_title">No Sonos speakers found yet</string>
+    <string name="sonos_no_speakers_hint">Ensure your phone and Sonos S1/S2 speakers are on the same Wi-Fi network, or add a speaker IP manually.</string>
 </resources>
