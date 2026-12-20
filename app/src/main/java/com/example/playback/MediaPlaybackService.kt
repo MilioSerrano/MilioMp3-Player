@@ -13,8 +13,10 @@ import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaMetadata
+import android.media.VolumeProvider
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
@@ -43,6 +45,9 @@ sealed interface MediaControlCommand {
     data object SkipNext : MediaControlCommand
     data object SkipPrevious : MediaControlCommand
     data class SeekTo(val positionMs: Long) : MediaControlCommand
+    data class AdjustRemoteVolume(val deltaSteps: Int) : MediaControlCommand
+    data class SetRemoteVolume(val percent: Int) : MediaControlCommand
+    data object ToggleRemoteMute : MediaControlCommand
     data object Stop : MediaControlCommand
 }
 
@@ -53,7 +58,9 @@ data class MediaSessionSnapshot(
     val albumArtPath: String?,
     val transportState: TransportState,
     val positionMs: Long,
-    val durationMs: Long
+    val durationMs: Long,
+    val isRemotePlayback: Boolean = false,
+    val remoteVolumePercent: Int = 35
 )
 
 class MediaPlaybackService : Service() {
@@ -62,6 +69,8 @@ class MediaPlaybackService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var mediaSession: MediaSession? = null
+    private var remoteVolumeProvider: VolumeProvider? = null
+    private var isUsingRemoteVolume = false
     private var isForegroundActive = false
     private var noisyReceiverRegistered = false
 
@@ -134,6 +143,8 @@ class MediaPlaybackService : Service() {
             mediaSession?.release()
         }
         mediaSession = null
+        remoteVolumeProvider = null
+        isUsingRemoteVolume = false
         releaseWakeLock()
         super.onDestroy()
     }
@@ -235,6 +246,9 @@ class MediaPlaybackService : Service() {
         session.setPlaybackState(stateBuilder.build())
         session.isActive = true
 
+        // Link hardware volume buttons to Sonos via MediaSession remote VolumeProvider
+        syncMediaSessionVolumeRouting(session, snapshot)
+
         if (snapshot.transportState == TransportState.PLAYING) {
             acquireWakeLock()
         } else {
@@ -242,7 +256,7 @@ class MediaPlaybackService : Service() {
         }
 
         val fingerprint = "${snapshot.title}|${snapshot.artist}|${snapshot.album}|" +
-            "${snapshot.albumArtPath}|${snapshot.transportState}|${snapshot.durationMs}"
+            "${snapshot.albumArtPath}|${snapshot.transportState}|${snapshot.durationMs}|${snapshot.isRemotePlayback}"
 
         if (!forceStartForeground && fingerprint == lastNotificationFingerprint) {
             return
@@ -279,6 +293,49 @@ class MediaPlaybackService : Service() {
                 val nm = getSystemService(NotificationManager::class.java)
                 nm?.notify(NOTIFICATION_ID, notification)
             }
+        }
+    }
+
+    private fun syncMediaSessionVolumeRouting(
+        session: MediaSession,
+        snapshot: MediaSessionSnapshot
+    ) {
+        val targetVol = snapshot.remoteVolumePercent.coerceIn(0, 100)
+        if (snapshot.isRemotePlayback) {
+            if (!isUsingRemoteVolume || remoteVolumeProvider == null) {
+                val provider = object : VolumeProvider(
+                    VOLUME_CONTROL_ABSOLUTE,
+                    100,
+                    targetVol
+                ) {
+                    override fun onAdjustVolume(direction: Int) {
+                        when {
+                            direction > 0 -> _controlCommands.tryEmit(MediaControlCommand.AdjustRemoteVolume(+1))
+                            direction < 0 -> _controlCommands.tryEmit(MediaControlCommand.AdjustRemoteVolume(-1))
+                        }
+                    }
+
+                    override fun onSetVolumeTo(volume: Int) {
+                        _controlCommands.tryEmit(MediaControlCommand.SetRemoteVolume(volume.coerceIn(0, 100)))
+                    }
+                }
+                remoteVolumeProvider = provider
+                isUsingRemoteVolume = true
+                runCatching { session.setPlaybackToRemote(provider) }
+            } else {
+                val provider = remoteVolumeProvider
+                if (provider != null && provider.currentVolume != targetVol) {
+                    runCatching { provider.currentVolume = targetVol }
+                }
+            }
+        } else if (isUsingRemoteVolume) {
+            isUsingRemoteVolume = false
+            remoteVolumeProvider = null
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            runCatching { session.setPlaybackToLocal(attrs) }
         }
     }
 
@@ -470,6 +527,9 @@ class MediaPlaybackService : Service() {
 
         @Volatile
         private var isServiceRunning = false
+
+        @Volatile
+        var isSonosRemoteActive: Boolean = false
 
         private val currentSnapshot = MutableStateFlow<MediaSessionSnapshot?>(null)
 

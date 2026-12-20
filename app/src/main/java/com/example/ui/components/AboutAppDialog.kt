@@ -216,7 +216,7 @@ fun AboutAppDialog(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth(0.94f)
-                            .height(54.dp)
+                            .height(72.dp)
                     )
 
                     Text(

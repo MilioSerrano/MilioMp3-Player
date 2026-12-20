@@ -5,24 +5,13 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Left angular M blade leg -->
+    <!-- Forged angular M frame with top flares and pointed bottom legs -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M20.5,21.5L41.5,34.5L41.5,45.5L34.5,41.0L34.5,67.5L39.5,73.5L25.5,83.5L25.5,31.0Z" />
+        android:pathData="M21.0,27.0L38.0,27.0L54.0,44.0L70.0,27.0L87.0,27.0L78.5,38.0L78.5,73.5L70.0,83.0L61.5,73.5L61.5,51.0L54.0,59.0L46.5,51.0L46.5,73.5L38.0,83.0L29.5,73.5L29.5,38.0Z" />
 
-    <!-- Center Play chevron frame with glowing cutout groove -->
+    <!-- Negative-space bevel gap + centered Play crystal silhouette -->
     <path
         android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M43.0,32.0L73.5,51.0L43.0,73.0Z M47.5,40.5L64.0,51.0L47.5,62.5Z" />
-
-    <!-- Center solid Play triangle core -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M50.0,45.0L59.5,51.0L50.0,57.0Z" />
-
-    <!-- Right angular M blade leg -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M87.5,21.5L82.5,31.0L82.5,83.5L68.5,73.5L73.5,67.5L73.5,55.5L77.5,51.0L73.5,46.5L73.5,41.0L65.5,45.5L54.0,36.5Z" />
+        android:pathData="M48.5,42.5L67.5,54.0L48.5,66.0Z" />
 </vector>

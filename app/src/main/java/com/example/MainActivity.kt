@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -22,17 +23,34 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.sharp.VolumeOff
+import androidx.compose.material.icons.automirrored.sharp.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,11 +58,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -54,6 +75,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.FavoritesSnapshot
 import com.example.model.TransportState
+import com.example.playback.MediaControlCommand
+import com.example.playback.MediaPlaybackService
 import com.example.ui.components.AboutAppDialog
 import com.example.ui.components.MiniPlayerBar
 import com.example.ui.components.NasRepositoryDialog
@@ -65,9 +88,11 @@ import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.LibrarySettingsScreen
 import com.example.ui.screens.NowPlayingScreen
 import com.example.ui.screens.QueueScreen
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.SonoCastTheme
 import com.example.viewmodel.PlayerViewModel
 import com.example.widget.MilioP3WidgetProvider
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private var widgetOpenNowPlayingSignal by mutableStateOf(0)
@@ -92,6 +117,37 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWidgetLaunchIntent(intent)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (MediaPlaybackService.isSonosRemoteActive) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_VOLUME_UP -> {
+                    MediaPlaybackService.dispatchControlCommand(MediaControlCommand.AdjustRemoteVolume(+1))
+                    return true
+                }
+                KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    MediaPlaybackService.dispatchControlCommand(MediaControlCommand.AdjustRemoteVolume(-1))
+                    return true
+                }
+                KeyEvent.KEYCODE_VOLUME_MUTE -> {
+                    MediaPlaybackService.dispatchControlCommand(MediaControlCommand.ToggleRemoteMute)
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (MediaPlaybackService.isSonosRemoteActive &&
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+                keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+                keyCode == KeyEvent.KEYCODE_VOLUME_MUTE)
+        ) {
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     private fun handleWidgetLaunchIntent(intent: Intent?) {
@@ -137,6 +193,14 @@ private fun MilioP3PlayerApp(
     var askedNotificationPermission by remember { mutableStateOf(false) }
     var showOnboardingNasDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showSonosVolumeHud by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.sonosHardwareVolumeHudTick) {
+        if (uiState.sonosHardwareVolumeHudTick > 0 && uiState.isSonosOutputActive) {
+            showSonosVolumeHud = true
+            delay(1600L)
+            showSonosVolumeHud = false
+        }
+    }
     val backgroundBlurRadius by animateDpAsState(
         targetValue = if (showAboutDialog || uiState.isSonosSheetVisible) 14.dp else 0.dp,
         animationSpec = tween(durationMillis = 220),
@@ -448,6 +512,71 @@ private fun MilioP3PlayerApp(
                 onAddManualIp = viewModel::addManualSonosIp,
                 onRemoveManualIp = viewModel::removeManualSonosIp
             )
+        }
+
+        // Crisp floating Sonos Hardware Volume HUD when pressing physical volume rockers
+        AnimatedVisibility(
+            visible = showSonosVolumeHud && uiState.isSonosOutputActive,
+            enter = fadeIn(tween(120)) + slideInVertically(tween(140)) { -it / 2 },
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(160)) { -it / 2 },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 10.dp, start = 20.dp, end = 20.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)),
+                shadowElevation = 12.dp,
+                modifier = Modifier
+                    .widthIn(max = 300.dp)
+                    .fillMaxWidth()
+                    .testTag("sonos_hardware_volume_hud")
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.isMuted || uiState.volumePercent == 0) {
+                                Icons.AutoMirrored.Sharp.VolumeOff
+                            } else {
+                                Icons.AutoMirrored.Sharp.VolumeUp
+                            },
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = uiState.activeSonosSummaryLabel ?: "SONOS VOLUME",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = if (uiState.isMuted) "MUTE" else "${uiState.volumePercent}%",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (uiState.volumePercent / 100f).coerceIn(0f, 1f) },
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                    )
+                }
+            }
         }
         }
     }
