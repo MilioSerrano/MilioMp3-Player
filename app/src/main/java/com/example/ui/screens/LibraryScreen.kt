@@ -129,6 +129,7 @@ import com.example.ui.components.CoverTileGridView
 import com.example.ui.components.DeletePlaylistConfirmDialog
 import com.example.ui.components.DisplayModeToggleRow
 import com.example.ui.components.IronMaidenArtistHubBanner
+import com.example.ui.components.BrandHeaderBanner
 import com.example.ui.components.MetalHornsIcon
 import com.example.ui.components.PlaylistDetailSection
 import com.example.ui.components.PlaylistEditorDialog
@@ -379,10 +380,8 @@ fun LibraryScreen(
                                     modifier = Modifier.fillMaxHeight(),
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.miliop3_player_logo),
+                                    BrandHeaderBanner(
                                         contentDescription = stringResource(R.string.cd_about_app),
-                                        contentScale = ContentScale.Fit,
                                         alignment = Alignment.CenterStart,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -721,12 +720,12 @@ fun LibraryScreen(
                         onClick = onToggleFavoritesFilter,
                         shape = RoundedCornerShape(3.dp),
                         color = if (uiState.showFavoritesOnly) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                         } else {
                             MaterialTheme.colorScheme.surfaceContainer
                         },
                         border = BorderStroke(
-                            width = 0.75.dp,
+                            width = if (uiState.showFavoritesOnly) 1.dp else 0.75.dp,
                             color = if (uiState.showFavoritesOnly) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -932,12 +931,12 @@ fun LibraryScreen(
                             onClick = onToggleFavoritesFilter,
                             shape = RoundedCornerShape(3.dp),
                             color = if (uiState.showFavoritesOnly) {
-                                MaterialTheme.colorScheme.primary
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainer
                             },
                             border = BorderStroke(
-                                width = 0.75.dp,
+                                width = if (uiState.showFavoritesOnly) 1.dp else 0.75.dp,
                                 color = if (uiState.showFavoritesOnly) {
                                     MaterialTheme.colorScheme.primary
                                 } else {

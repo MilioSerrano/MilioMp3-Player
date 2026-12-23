@@ -191,10 +191,9 @@ fun AboutAppDialog(
                             .padding(bottom = 14.dp)
                             .size(86.dp)
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_miliop3_app_icon),
+                        BrandAppEmblem(
                             contentDescription = stringResource(R.string.app_name),
-                            contentScale = ContentScale.Crop,
+                            accentColor = accentColor,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(4.dp))
@@ -210,13 +209,12 @@ fun AboutAppDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.miliop3_player_logo),
+                    BrandHeaderBanner(
                         contentDescription = stringResource(R.string.app_name),
-                        contentScale = ContentScale.Fit,
+                        accentColor = accentColor,
                         modifier = Modifier
                             .fillMaxWidth(0.94f)
-                            .height(72.dp)
+                            .height(62.dp)
                     )
 
                     Text(
