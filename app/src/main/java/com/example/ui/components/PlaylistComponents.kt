@@ -1261,7 +1261,7 @@ fun AddTracksToPlaylistDialog(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.width(32.dp).height(20.dp)
                             )
                         }
                     }

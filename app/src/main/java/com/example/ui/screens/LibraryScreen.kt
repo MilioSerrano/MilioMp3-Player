@@ -749,7 +749,7 @@ fun LibraryScreen(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.width(30.dp).height(18.dp)
                             )
                         }
                     }
@@ -960,7 +960,7 @@ fun LibraryScreen(
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.width(30.dp).height(18.dp)
                                 )
                             }
                         }

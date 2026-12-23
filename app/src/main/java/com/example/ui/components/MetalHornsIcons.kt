@@ -13,9 +13,9 @@ import androidx.compose.ui.res.painterResource
 import com.example.R
 
 /**
- * Custom brushed-steel & molten-ember heavy-metal horns icon rendering the user's exact PNG.
- * - Active / favourited ([filled] = true): full-color metallic & ember glow at full opacity.
- * - Inactive / unfavourited ([filled] = false): desaturated cool-steel silhouette at muted alpha.
+ * Custom cyan-outlined heart & soundwave favourites icon rendering the user's exact PNG.
+ * - Active / favourited ([filled] = true): full-color electric cyan & charcoal at full opacity.
+ * - Inactive / unfavourited ([filled] = false): desaturated cool-silver silhouette at muted alpha.
  */
 @Composable
 fun MetalHornsIcon(

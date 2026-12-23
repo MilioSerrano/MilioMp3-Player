@@ -396,7 +396,7 @@ fun LibrarySettingsScreen(
                                         filled = true,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.width(30.dp).height(18.dp)
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
